@@ -82,6 +82,7 @@ public class NarrateService {
 	public void narrateAll(LifeDTO life, List<EventResultDTO> results, int age, int year) {
 		if (!enabled || results == null || results.isEmpty())
 			return;
+		long start = System.nanoTime(); // [측정] 시작 시각
 
 		// 1. 대상 고르기 + 요청 보내기 (보내기만 하고 기다리지 않음)
 		List<EventResultDTO> targets = new ArrayList<>();
@@ -115,6 +116,12 @@ public class NarrateService {
 				log.warn("C11 AI 서술 실패, 기본 문구 사용 ({}): {}", r.getEventId(), root.toString());
 			}
 		}
+		// [측정] AI 서술 때문에 한 해 진행이 기다린 시간
+		if (!targets.isEmpty()) {
+			long ai = targets.stream().filter(EventResultDTO::isAi).count();
+			log.info("[MEASURE] narrate age={} targets={} ai={} waitMs={}", age, targets.size(), ai,
+					(System.nanoTime() - start) / 1_000_000);
+		}
 	}
 
 	// Gemini 요청 하나: 근거 정보(DB 조회)는 지금 스레드에서 만들고, 호출만 전용 일꾼에게 맡김
@@ -122,7 +129,11 @@ public class NarrateService {
 		try {
 			String userPrompt = buildInfo(life, r, age, year);
 			return CompletableFuture.supplyAsync(() -> {
+				long t0 = System.nanoTime(); // [측정] Gemini 호출 1건 시간
 				ChatResponse resp = gemini.prompt().system(SYSTEM_PROMPT).user(userPrompt).call().chatResponse();
+				var usage = resp.getMetadata().getUsage(); // [측정] 토큰 사용량
+				log.info("[MEASURE] gemini event={} ms={} in={} out={}", r.getEventId(),
+						(System.nanoTime() - t0) / 1_000_000, usage.getPromptTokens(), usage.getCompletionTokens());
 				return resp.getResult().getOutput().getText();
 			}, pool);
 		} catch (Exception ex) {

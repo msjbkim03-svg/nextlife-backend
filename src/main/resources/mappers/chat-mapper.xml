@@ -19,6 +19,17 @@
 		WHERE GUEST_TOKEN = #{guestToken} AND MEMBER_ID IS NULL AND STATUS = 'PLAYING' AND CURRENT_COUNTRY = #{countryCode}
 	</select>
 
+	<!-- C11 AI 서술 알림: 이 인생이 이 회원(또는 비회원 임시 토큰)의 것인지 -->
+	<select id="countMyLife" parameterType="map" resultType="int">
+		SELECT COUNT(*) FROM LIFE
+		WHERE LIFE_ID = #{lifeId}
+		<choose>
+			<when test="memberId != null">AND MEMBER_ID = #{memberId}</when>
+			<when test="guestToken != null">AND MEMBER_ID IS NULL AND GUEST_TOKEN = #{guestToken}</when>
+			<otherwise>AND 1 = 0</otherwise>
+		</choose>
+	</select>
+	
 	<select id="selectBannedWords" resultType="string">
 		SELECT WORD FROM BANNED_WORD
 	</select>

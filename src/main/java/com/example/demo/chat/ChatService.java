@@ -265,6 +265,22 @@ public class ChatService {
 		}
 		return ok;
 	}
+	
+
+	// C11 AI 서술 알림 /topic/narrate/{인생 번호}: 내 인생일 때만 들을 수 있음 (남의 인생 번호로 엿듣기 막기)
+	public boolean canListenNarrate(String lifeIdText, String token, String guestToken) {
+		int lifeId;
+		try {
+			lifeId = Integer.parseInt(lifeIdText);
+		} catch (NumberFormatException e) {
+			return false;
+		}
+		Integer memberId = activeMemberId(token);
+		if (memberId == null && (guestToken == null || guestToken.isEmpty())) {
+			return false;
+		}
+		return dao.countMyLife(lifeId, memberId, memberId == null ? guestToken : null) > 0;
+	}
 
 	private List<String> getBannedWords() {
 		long now = System.currentTimeMillis();

@@ -394,6 +394,18 @@ public class EventService {
 		narrateService.narrate(life, r, age, year); // AI 서술 대상이면 문장 다듬기 (실패하면 위 문장 그대로)
 		return r;
 	}
+	
+
+	// C11 비동기: 엔진이 기록을 기본 문구로 저장한 뒤 AI 서술 요청 (EngineService → NarrateService 연결 통로)
+	//   baseText: 엔진이 덧붙이기 전 기본 문구 / savedText: 실제로 저장한 문장 (뒤에 장례비·유산·금액이 붙었을 수 있음)
+	//   덧붙인 부분(suffix)은 AI 문장 뒤에 다시 붙임. 앞부분이 달라졌으면 엔진이 고친 문장이라 AI 서술을 하지 않음
+	public void narrateLater(int lifeId, int logId, EventResultDTO e, String baseText, String savedText) {
+		if (e.getAiPrompt() == null || baseText == null || savedText == null || !savedText.startsWith(baseText)) {
+			return;
+		}
+		String suffix = savedText.substring(baseText.length());
+		narrateService.narrateLater(lifeId, logId, e.getEventId(), e.getAiPrompt(), suffix);
+	}
 
 	// 템플릿 ID로 템플릿 찾기 (캐시에서)
 	private EventTemplateDTO findTemplate(String templateId) {

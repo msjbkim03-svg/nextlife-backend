@@ -2,15 +2,24 @@ package com.example.demo.engine;
 
 // C09 이벤트 기록 한 줄 (LIFE_EVENT_LOG)
 public class EventLogDTO {
-	private int lifeId;	// 인생 번호
-	private int age;	// 나이
-	private int yearNo;	// 연도
-	private String eventId;	// 일어난 이벤트 (GAME_EVENT)
-	private Integer choiceId;	// 고른 선택지 (선택 이벤트일 때, 아니면 null)
-	private String logText;	// 완성된 문장
-	private String isAi = "N";	// AI 서술 여부 Y, N (C11)
-	private String eventType;	// [화면용] 이벤트 종류 LIFE, HIST (GAME_EVENT, 엔진 기록은 null)
-	private String alert;	// [화면용] 큰 사건 경고등 Y, N (EngineService.bigHist 와 같은 기준)
+	private int logId; // 기록 번호 (INSERT 후 돌려받음, AI 서술을 나중에 UPDATE 할 때 사용)
+	private int lifeId; // 인생 번호
+	private int age; // 나이
+	private int yearNo; // 연도
+	private String eventId; // 일어난 이벤트 (GAME_EVENT)
+	private Integer choiceId; // 고른 선택지 (선택 이벤트일 때, 아니면 null)
+	private String logText; // 완성된 문장
+	private String isAi = "N"; // AI 서술 여부 Y, N (C11)
+	private String eventType; // [화면용] 이벤트 종류 LIFE, HIST (GAME_EVENT, 엔진 기록은 null)
+	private String alert; // [화면용] 큰 사건 경고등 Y, N (EngineService.bigHist 와 같은 기준)
+
+	public int getLogId() {
+		return logId;
+	}
+
+	public void setLogId(int logId) {
+		this.logId = logId;
+	}
 
 	public int getLifeId() {
 		return lifeId;

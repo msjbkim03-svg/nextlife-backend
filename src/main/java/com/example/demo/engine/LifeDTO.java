@@ -56,6 +56,7 @@ public class LifeDTO {
 	private String birthCountryName;	// [화면용] 태어난 나라 이름 (이민 가도 그대로, 11/30)
 	private Map<String, Long> destCosts;	// [화면용] 돈 쓰기 이민: 목적지별 비용 (달러, 나라 코드 → 비용, 11/30)
 	private Double lifeExpectancy;	// [화면용] 기대수명
+	private Double cohortLe;	// [화면용] 이 세대 기대수명 (12/11): 살아가는 해마다 그해 생명표, 기대수명 퀘스트 목표에 씀 (없으면 null)
 	private Double infantMortality;	// [화면용] 영아사망률
 	private Double u5Mortality;	// [화면용] 5세 미만 사망률(‰) - 잠시 멈춤 5세 문장 (원작 reflect)
 	private double[] survival;	// [화면용] 같은 해 같은 나라에서 태어난 또래 생존율 0~110세 (생존 곡선 · 또래 생존 줄이 같은 값, 11/26)
@@ -477,6 +478,14 @@ public class LifeDTO {
 
 	public void setLifeExpectancy(Double lifeExpectancy) {
 		this.lifeExpectancy = lifeExpectancy;
+	}
+
+	public Double getCohortLe() {
+		return cohortLe;
+	}
+
+	public void setCohortLe(Double cohortLe) {
+		this.cohortLe = cohortLe;
 	}
 
 	public Double getInfantMortality() {

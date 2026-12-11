@@ -17,6 +17,7 @@ public class ResultDTO {
 	private Integer deathYear;	// 사망 연도
 	private String deathCause;	// 사망 원인 (C07)
 	private Double lifeExpectancy;	// 태어난 나라·연대의 실제 기대수명 (비교용, C16)
+	private Double cohortLe;	// 이 세대 기대수명 (12/11): 살아가는 해마다 그해 생명표로 계산 (엔진 사망 판정과 같은 기준), 없으면 null
 	private String eduLevel;	// 최종 학력
 	private String schoolStatus;	// 재학 상태 GRADUATED, DROPPED 등
 	private String jobId;	// 마지막 직업 코드
@@ -163,6 +164,14 @@ public class ResultDTO {
 
 	public void setLifeExpectancy(Double lifeExpectancy) {
 		this.lifeExpectancy = lifeExpectancy;
+	}
+
+	public Double getCohortLe() {
+		return cohortLe;
+	}
+
+	public void setCohortLe(Double cohortLe) {
+		this.cohortLe = cohortLe;
 	}
 
 	public String getEduLevel() {

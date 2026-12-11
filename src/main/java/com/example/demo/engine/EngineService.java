@@ -40,25 +40,20 @@ public class EngineService {
 
 	private Random random = new Random();
 
-	// ================= 원작(1in8b) 공식 도우미 =================
-	// 원작 나라 상수 (원작 COUNTRIES 데이터): 나라코드:권역그룹:남녀 기대수명 차이:지니계수:행복 점수(WHR):5~14세 사망 비율
-	//   권역그룹: hi 고소득국, eap 동아시아·태평양, sa 남아시아, eca 유럽·중앙아시아, mena 중동·북아프리카, ssa, lac
-	private static final String COUNTRY_TAB = "AFG:sa:6:.3:1.72:.12;DZA:mena:2:.28:5.36:.14;AGO:ssa:4:.51:3.79:.23;ARG:lac:6.5:.47:6.19:.18;AUS:hi:4:.34:7.06:.24;AUT:hi:4.8:.31:6.91:.21;AZE:eca:6:.27:4.89:.13;BGD:sa:3.5:.31:3.89:.15;BLR:eca:9.5:.24:5.82:.39;BEL:hi:4.8:.26:6.89:.19;BEN:ssa:4:.34:4.38:.23;BOL:lac:6.5:.41:5.78:.2;BWA:ssa:4:.53:3.38:.17;BRA:lac:6.8:.52:6.27:.18;BGR:eca:7:.38:5.46:.25;BFA:ssa:4:.37:4.55:.1;BDI:ssa:4:.37:3.78:.35;KHM:eap:6:.33:4.34:.2;CMR:ssa:4:.42:4.87:.28;CAN:hi:4.8:.32:6.9:.18;CAF:ssa:4:.43:3.48:.24;TCD:ssa:4:.37:4.47:.2;CHL:lac:6.5:.43:6.36:.2;CHN:eap:5.8:.36:5.97:.25;COL:lac:6.5:.55:5.7:.19;COG:ssa:4:.42:5.22:.15;CRI:lac:6.5:.47:6.96:.19;CIV:ssa:4:.35:5.08:.23;CUB:lac:6.5:.4:null:.28;CZE:hi:5.6:.26:6.82:.3;COD:ssa:4:.45:3.3:.2;DNK:hi:4.8:.29:7.58:.15;DOM:lac:6.5:.37:5.82:.1;ECU:lac:6.5:.45:5.73:.23;EGY:mena:4.5:.28:3.98:.15;SLV:lac:9:.39:6.47:.35;GNQ:ssa:4:.39:null:.2;ERI:ssa:4:.4:null:.17;ETH:ssa:4.5:.31:3.86:.16;FIN:hi:4.8:.28:7.74:.33;FRA:hi:5.8:.31:6.61:.19;GAB:ssa:4:.38:5.11:.25;GMB:ssa:4:.39:4.49:.2;GEO:eca:9:.34:5.19:.19;DEU:hi:4.8:.34:6.72:.22;GHA:ssa:4:.44:4.29:.25;GRC:hi:4.8:.33:5.93:.18;GTM:lac:6.5:.45:6.29:.16;GIN:ssa:4:.3:5.02:.18;GNB:ssa:4:.33:null:.17;HTI:lac:6.5:.47:3.62:.17;HND:lac:5:.47:5.97:.29;HUN:eca:6.5:.31:6.02:.24;IND:sa:3:.26:4.05:.15;IDN:eap:4.3:.36:5.57:.23;IRN:mena:4:.35:4.92:.28;IRQ:mena:4:.3:5.17:.21;IRL:hi:4.8:.3:6.84:.16;ISR:hi:3.7:.38:7.34:.23;ITA:hi:4.8:.34:6.32:.23;JAM:lac:6.5:.4:5.84:.18;JPN:hi:6:.32:6.06:.32;JOR:mena:4:.34:4.19:.09;KAZ:eca:8:.29:6.19:.27;KEN:ssa:4:.39:4.47:.12;KWT:mena:4:.4:6.95:.2;KGZ:eca:8:.26:5.71:.16;LAO:eap:4.5:.35:5.14:.17;LBN:mena:4:.35:2.71:.22;LSO:ssa:6:.45:3.19:.14;LBR:ssa:4:.35:4.27:.18;LBY:mena:4:.35:5.87:.28;MDG:ssa:4:.37:4.23:.28;MWI:ssa:4:.39:3.42:.23;MYS:eap:4.9:.41:5.98:.24;MLI:ssa:4:.36:4.23:.23;MRT:ssa:4:.32:4.51:.18;MEX:lac:6:.43:6.68:.19;MNG:eap:9.5:.31:5.7:.24;MAR:mena:4:.4:4.8:.13;MOZ:ssa:4:.5:5.22:.14;MMR:eap:6.5:.31:4.35:.11;NAM:ssa:4:.59:4.83:.17;NPL:sa:4:.3:5.16:.16;NLD:hi:4.8:.26:7.32:.17;NZL:hi:4.8:.33:7.03:.19;NIC:lac:6.5:.46:6.28:.23;NER:ssa:4:.33:4.56:.27;NGA:ssa:1.4:.34:4.88:.19;PRK:eap:6.5:.35:null:.22;NOR:hi:4.8:.27:7.3:.29;OMN:mena:4:.4:null:.22;PAK:sa:4.5:.34:4.66:.1;PSE:mena:4:.36:4.88:.23;PAN:lac:6.5:.49:6.36:.21;PNG:eap:4:.42:null:.19;PRY:lac:6.5:.45:5.98:.12;PER:lac:6.5:.4:5.84:.2;PHL:eap:6.5:.35:6.05:.16;PRT:hi:4.8:.36:6.03:.26;QAT:mena:4:.35:6.37:.23;ROU:eca:7:.32:6.49:.2;RUS:eca:10.5:.36:5.79:.35;RWA:ssa:4:.39:3.27:.12;SAU:mena:3:.45:6.59:.24;SEN:ssa:4:.36:4.97:.22;SRB:eca:5:.33:6.41:.21;SLE:ssa:4:.36:3.25:.23;SGP:hi:4.8:.45:6.52:.31;SVK:hi:4.8:.24:6.26:.18;SOM:ssa:4:.37:4.67:.22;ZAF:ssa:6.5:.54:5.42:.16;KOR:hi:6.1:.33:6.06:.26;SSD:ssa:3.5:.44:2.82:.22;ESP:hi:5.3:.34:6.42:.25;LKA:sa:7:.38:3.9:.28;SDN:ssa:4.5:.34:4.14:.14;SWE:hi:4.8:.32:7.34:.27;CHE:hi:4.8:.34:7.06:.15;SYR:mena:9:.26:3.46:.25;TWN:hi:6.5:.32:6.5:.2;TJK:eca:4.6:.39:5.28:.07;TZA:ssa:4:.4:3.78:.29;THA:eap:7.4:.34:5.98:.39;TGO:ssa:4:.38:4.21:.18;TUN:mena:4:.34:4.42:.19;TUR:eca:5.5:.44:4.98:.18;TKM:eca:7.5:.35:5.07:.1;UGA:ssa:4:.38:4.37:.23;UKR:eca:10:.26:4.87:.21;ARE:mena:2.5:.26:6.73:.24;GBR:hi:3.8:.32:6.75:.15;USA:hi:5.4:.42:6.73:.21;URY:lac:6.5:.41:6.61:.21;UZB:eca:5:.31:6.2:.22;VEN:lac:8:.45:5.61:.13;VNM:eap:9.4:.36:6.04:.15;YEM:mena:6:.37:3.56:.22;ZMB:ssa:4:.51:3.5:.19;ZWE:ssa:4:.5:3.34:.15;HKG:hi:5.3:.47:5.42:.2;HRV:hi:6.3:.3:6.13:.2;BIH:eca:6.5:.3:5.77:.2;MDA:eca:9:.27:5.86:.2;ARM:eca:8.1:.27:5.46:.2;LTU:hi:9.5:.36:6.45:.2;ALB:eca:3.7:.29:5.2:.2;SVN:hi:5.4:.25:6.63:.2;LVA:hi:8.9:.34:6.18:.2;MKD:eca:4.5:.34:5.2:.2;BHR:mena:1.3:.35:6.65:.2;TTO:lac:6.3:.47:6.19:.2;TLS:eap:3.4:.29:null:.2;EST:hi:8.1:.31:6.34:.2;CYP:hi:4:.32:6.22:.2;MUS:ssa:6.2:.37:6.07:.2;SWZ:ssa:6:.55:4.4:.2;DJI:ssa:5:.42:null:.2;FJI:eap:4:.31:null:.2;COM:ssa:4.1:.3:4.61:.2;GUY:lac:7.4:.47:null:.2;SLB:eap:2.8:.37:null:.2;BTN:sa:3.7:.28:null:.2;MAC:hi:4.4:.32:null:.2;LUX:hi:3.3:.34:7.4:.2;MNE:eca:6.6:.34:5.55:.2;SUR:lac:6.4:.39:null:.2;MLT:hi:4:.32:6.45:.2;MDV:sa:3.1:.29:5.2:.2;CPV:ssa:6.4:.42:null:.2";
-	private static final Map<String, String> C_GROUP = new ConcurrentHashMap<>();
-	private static final Map<String, double[]> C_NUM = new ConcurrentHashMap<>();
-	static {
-		for (String row : COUNTRY_TAB.split(";")) {
-			String[] a = row.split(":");
-			C_GROUP.put(a[0], a[1]);
-			double wh = a[4].equals("null") ? 5 : Double.parseDouble(a[4]);
-			C_NUM.put(a[0], new double[] { Double.parseDouble(a[2]), Double.parseDouble(a[3]), wh, Double.parseDouble(a[5]) });
-		}
-	}
+	// ================= 나라 기본값 · 공식 도우미 =================
+	// 12/11 고도화: 원작 나라 표(COUNTRY_TAB) 대신 공개 통계로 직접 만든 CountryBase (resources/data/country_base.txt)
+	//   권역그룹: hi 고소득국, eap 동아시아·태평양, sa 남아시아, eca 유럽·중앙아시아, mena 중동
+	//   고소득국 기준: 그해 1인당 GDP 13,000달러 이상 (예: 한국은 1990년대부터 hi, 그 전엔 eap)
+	private static final double HI_GDP = 13000;
 
-	// 권역 그룹: 원작 표에 있으면 그 값, 없으면 우리 권역으로 대신
+	// 권역 그룹: 그해 1인당 GDP가 기준 이상이면 hi, 아니면 세계은행 지역 (없으면 우리 권역으로 대신)
 	private String groupOf(String cc, CountryStatDTO stat) {
-		if (cc != null && C_GROUP.containsKey(cc)) {
-			return C_GROUP.get(cc);
+		if (stat != null && stat.getGdpPerCapita() != null && stat.getGdpPerCapita() >= HI_GDP) {
+			return "hi";
+		}
+		String wb = CountryBase.region(cc);
+		if (wb != null) {
+			return wb;
 		}
 		String r = stat == null || stat.getRegionCode() == null ? "" : stat.getRegionCode();
 		switch (r) {
@@ -69,14 +64,30 @@ public class EngineService {
 		}
 	}
 
-	// 나라 숫자 상수 (없으면 기본값): 0 남녀 기대수명 차이, 1 지니, 2 행복 점수, 3 5~14세 사망 비율
+	// 나라 숫자 값: 0 남녀 기대수명 차이(WPP), 1 지니(세계은행), 3 5~14세 사망 비율(WPP)
+	//   (2 행복 점수는 12/11부터 쓰지 않음 → happyBase: 그해 1인당 GDP · 기대수명으로 계산)
 	private static double cNum(String cc, int i) {
-		double[] d = cc == null ? null : C_NUM.get(cc);
-		if (d != null) {
-			return d[i];
+		switch (i) {
+		case 0: return CountryBase.sexGap(cc);
+		case 1: return CountryBase.gini(cc);
+		case 3: return CountryBase.r514(cc);
+		default: return 5;
 		}
-		double[] def = { 5, 0.35, 5, 0.2 };
-		return def[i];
+	}
+
+	// 나라 행복 기준 0~10 (12/11 독자 공식): 그해 1인당 GDP(로그)와 기대수명으로 계산
+	//   가난했던 시대일수록 낮음 (예: 한국 1960년대 4.2 → 1990년대 6.0 → 2020년대 6.8), 2.5~7.8 사이
+	//   전쟁 · 재난은 역사 이벤트가 그해 행복을 따로 깎음
+	private static double happyBase(CountryStatDTO stat) {
+		double gdp = stat != null && stat.getGdpPerCapita() != null && stat.getGdpPerCapita() > 0 ? stat.getGdpPerCapita() : 5000;
+		double le = stat != null && stat.getLifeExpectancy() != null ? stat.getLifeExpectancy() : 65;
+		return clamp(0.55 * Math.log(gdp) + 0.5 + 0.03 * (le - 65), 2.5, 7.8);
+	}
+
+	// 내 벌이에 따른 씀씀이 배율 (12/11 독자 설계): (내 소득 / 중위 소득)^0.4, 0.5~2배
+	//   소득이 두 배여도 경조사·살림 지출은 두 배까지 늘지 않음 (지출의 소득 탄력성 1보다 작게)
+	private static double spendScale(LifeDTO life, double med) {
+		return clamp(Math.pow(Math.max(life.getIncome(), 1) / Math.max(med, 1), 0.4), 0.5, 2.0);
 	}
 
 	private static double clamp(double v, double lo, double hi) {
@@ -116,14 +127,15 @@ public class EngineService {
 		return stat != null && stat.getGdpPerCapita() != null ? stat.getGdpPerCapita() : 5000;
 	}
 
-	// 소득 분포 폭 σ (원작 sigmaOf): 지니계수로 계산, 남아시아·중동·동아시아(중국 제외)는 +0.07
+	// 소득 분포 폭 σ (12/11 독자 설계): 지니계수 G → 로그정규 분포 σ = √2 · Φ⁻¹((G+1)/2)
+	//   세계은행 지니는 고소득국은 주로 소득 조사(LIS), 그 밖은 대부분 소비 조사라 소득 불평등보다 낮게 나옴
+	//   → 그해 고소득국(hi)이 아니면 소득 기준에 가깝게 +0.05, 0.2~0.65 사이로
 	private double sigmaOf(String cc, CountryStatDTO stat) {
-		String g = groupOf(cc, stat);
 		double t = cNum(cc, 1);
-		if (g.equals("ssa") || g.equals("sa") || g.equals("mena") || (g.equals("eap") && !"CHN".equals(cc))) {
-			t = t + 0.07;
+		if (!"hi".equals(groupOf(cc, stat))) {
+			t = t + 0.05;
 		}
-		t = clamp(t, 0.22, 0.68);
+		t = clamp(t, 0.2, 0.65);
 		return Math.sqrt(2) * invNorm((t + 1) / 2);
 	}
 
@@ -263,7 +275,8 @@ public class EngineService {
 		return age < 6 ? 0 : age < 18 ? 0.2 : age < 25 ? 0.25 : 0.05;
 	}
 
-	// 원작 생명표 (lifeTable): 기대수명·영아/5세 미만 사망률에 맞춰 나이별 사망 확률 q를 만듦
+	// 모델 생명표 (원작식 lifeTable): 기대수명·영아/5세 미만 사망률에 맞춰 나이별 사망 확률 q를 만듦
+	//   12/11부터는 실제 생명표(RealLifeTable)가 없는 나라·연도에서만 씀
 	// 5세 이상은 c + b·e^(f·나이), b는 기대수명이 맞을 때까지 50번 반씩 좁혀 찾음
 	private static final Map<String, double[]> lifeTableCache = new ConcurrentHashMap<>();
 
@@ -281,6 +294,16 @@ public class EngineService {
 		double i = im == null ? 30 : im;
 		double u = u5 != null ? u5 : i * 1.35;
 		return lifeTableOf(cc, l, i, u, gender)[(int) clamp(age, 0, 110)];
+	}
+
+	// 그 나라·성별·연도·나이의 기본 사망 확률 (12/11 재보정): UN WPP 2024 실제 생명표가 있으면 그 값, 없으면 위 모델 생명표
+	//   year = 달력 연도 (태어난 해 + 나이)
+	private static double ageQ(String cc, String gender, int year, Double le, Double im, Double u5, int age) {
+		Double real = RealLifeTable.q(cc, gender, year, age);
+		if (real != null) {
+			return real;
+		}
+		return baseDeathProb(cc, le, im, u5, gender, age);
 	}
 
 	private static double[] lifeTableOf(String cc, double le, double im, double u5, String gender) {
@@ -711,6 +734,8 @@ public class EngineService {
 				}
 			}
 		}
+		// 12/11 이 세대 기대수명: 기대수명 퀘스트 목표 (엔진 사망 판정과 같은 기준, 실제 생명표 없는 나라는 null)
+		life.setCohortLe(RealLifeTable.cohortLe(life.getBirthCountry(), life.getGender(), life.getBirthYear()));
 		fillQuestLive(life);
 		double med = medIncome(life.getCurrentCountry(), stat);
 		// 배우자 소득: 배우자 직업 소득 배율 × 1인당 GDP (원작처럼 직업에 맞춤, 예전엔 누구나 중위 소득)
@@ -1283,7 +1308,7 @@ public class EngineService {
 				p.name = "이름 모를 아이";
 			}
 
-			// 죽는 나이: 원작 생명표 (해마다 그 연대 통계로)
+			// 죽는 나이: 해마다 그해 실제 생명표 (12/11 ageQ, 없으면 모델 생명표)
 			LifeDTO ghost = new LifeDTO();
 			ghost.setBirthYear(by);
 			ghost.setCurrentCountry(p.cc);
@@ -1297,7 +1322,7 @@ public class EngineService {
 				if (s == null) {
 					s = c;
 				}
-				double q = baseDeathProb(p.cc, s.getLifeExpectancy(), s.getInfantMortality(), s.getU5Mortality(), p.gender, a);
+				double q = ageQ(p.cc, p.gender, by + a, s.getLifeExpectancy(), s.getInfantMortality(), s.getU5Mortality(), a); // 12/11 실제 생명표 우선
 				if (r.nextDouble() < q) {
 					p.dieAge = a;
 					ghost.setCurrentAge(a);
@@ -1619,6 +1644,11 @@ public class EngineService {
 			}
 		}
 		List<String> sources = engineDao.selectFilmSources(lifeId);
+		// 12/11 재보정: 사망 확률을 실제 생명표로 정한 나라면 맨 앞에 출처 (크레딧은 앞에서 12개만 보임, CC BY 3.0 IGO 표기)
+		if (RealLifeTable.has(life.getBirthCountry(), life.getGender())) {
+			sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
+			sources.add(0, "UN 세계인구전망 2024 생명표 · CC BY 3.0 IGO");
+		}
 		Map<String, String> wear = new HashMap<>();
 		try {
 			List<Map<String, String>> equipped = engineDao.selectEquippedWear(lifeId);
@@ -1778,7 +1808,7 @@ public class EngineService {
 		eventStep(life);
 		// ⑤-0 부모님 별세: 정해 둔 수명대로 그해 떠나실 분 (11/23 윤아님과 합의)
 		parentYear(life, stat);
-		// ⑤-1 전쟁 (원작 ERA_WAR): 그 나라·그해 전쟁이면 확률 없이 반드시 시작·끝 소식 / 결혼 상대 소개 (원작처럼 직업·소득)
+		// ⑤-1 전쟁 (12/11 WarTable 연표): 그 나라·그해 전쟁이면 확률 없이 반드시 시작·끝 소식 / 결혼 상대 소개 (원작처럼 직업·소득)
 		warYear(life);
 		spouseNote(life, life.getCurrentAge());
 		// ⑤-1-2 집안 형편 변동: 부모님 일이 기울거나 잘 풀림 (11/20)
@@ -1974,44 +2004,15 @@ public class EngineService {
 	}
 
 
-	// ================= 전쟁 (원작 ERA_WAR · eraDue) =================
+	// ================= 전쟁 (12/11 독자 연표 WarTable) =================
 	// 그 나라·그해 전쟁이면 확률 없이 반드시 겪음 (11/20 동현님: "그 시대 그 나라에 살면 100%")
 	//   - 전쟁이 시작한 해: 시작 소식 (화면 경고등)
 	//   - 전쟁 중에 태어나면 0세에: 태어난 해에 전쟁이 이어지고 있었다
-	//   - 끝난 해: 끝 소식 + 행복 +4 (진 쪽·나라가 갈린 쪽은 빼고), 아직 이어지는 전쟁(2024년 이후 끝)은 없음
-	//   원작처럼 그해 강도 0.5 이상일 때만 (강도 0.5 아래는 국지 분쟁이라 소식 없음), 크메르 루주 학살은 따로 다루지 않음
+	//   - 끝난 해: 끝 소식 + 행복 +4 (진 쪽·나라가 갈린 쪽은 빼고), 자료 마지막 해(2025)까지 이어진 전쟁은 끝 소식 없음
+	//   연표: WarTable (UCDP/PRIO 무력분쟁 자료 v26.1, CC BY 4.0 + 1937~1945 역사적 사실), 전쟁 = 그해 전투 사망 1,000명 이상
 	//   윤아님 역사 이벤트(DB 확률)로 같은 해 전쟁 사건이 이미 떴으면 시작 소식은 겹치지 않게 뺌
-	//   사망 위험은 그해 생명표(전쟁 해의 기대수명)와 윤아님 전쟁 이벤트 deathAdd 에 이미 들어 있어 더하지 않음
-	//   { 나라, 시작, 끝, 강도, 전쟁 코드 } - 원작 ERA_WAR 중 우리 나라들
-	private static final String[][] ERA_WAR = {
-			{ "CHN", "1930", "1936", "0.5", "cncw" }, { "CHN", "1937", "1945", "3", "cjw" }, { "CHN", "1946", "1949", "2", "cncw" },
-			{ "JPN", "1937", "1940", "0.5", "cjw" }, { "JPN", "1941", "1943", "1.2", "ww2" }, { "JPN", "1944", "1945", "3", "ww2" },
-			{ "IND", "1939", "1945", "0.2", "ww2" }, { "PHL", "1941", "1945", "2", "ww2" }, { "IDN", "1942", "1945", "1.5", "ww2" },
-			{ "MMR", "1942", "1945", "1.5", "ww2" }, { "MYS", "1941", "1945", "1", "ww2" }, { "SGP", "1942", "1945", "1", "ww2" },
-			{ "VNM", "1940", "1945", "0.5", "ww2" }, { "TLS", "1942", "1945", "3", "ww2" }, { "THA", "1941", "1945", "0.3", "ww2" },
-			{ "IDN", "1945", "1949", "1", "idrev" }, { "VNM", "1946", "1954", "1.5", "indo" }, { "MYS", "1948", "1960", "0.3", "mye" },
-			{ "MMR", "1948", "2020", "0.4", "mmw" }, { "MMR", "2021", "2025", "1.5", "mmw" }, { "IND", "1947", "1948", "0.2", "kash47" },
-			{ "PAK", "1947", "1948", "0.3", "kash47" }, { "KOR", "1950", "1953", "5", "kw" }, { "PRK", "1950", "1953", "5", "kw" },
-			{ "VNM", "1955", "1964", "1", "vnw" }, { "VNM", "1965", "1975", "3", "vnw" }, { "VNM", "1979", "1979", "0.5", "sinovn" },
-			{ "LAO", "1959", "1975", "1.5", "laow" }, { "KHM", "1970", "1975", "2.5", "khw" }, { "KHM", "1979", "1991", "1", "khw2" },
-			{ "LKA", "1983", "2009", "1", "lkw" }, { "NPL", "1996", "2006", "0.4", "npw" }, { "AFG", "1978", "1989", "3", "afw1" },
-			{ "AFG", "1990", "2001", "2", "afw2" }, { "AFG", "2002", "2021", "1.2", "afw3" }, { "BGD", "1971", "1971", "5", "bdw" },
-			{ "PAK", "1971", "1971", "0.5", "bdw" }, { "PHL", "1972", "1990", "0.3", "phm" },
-			{ "SYR", "1967", "1967", "0.5", "w67" }, { "SYR", "1973", "1973", "0.5", "w73" }, { "SYR", "2011", "2024", "3", "syw" },
-			{ "SYR", "2025", "2025", "1", "syw" }, { "JOR", "1967", "1967", "0.5", "w67" }, { "JOR", "1970", "1971", "0.5", "bsep" },
-			{ "ISR", "1956", "1956", "0.3", "suez" }, { "ISR", "1967", "1967", "0.5", "w67" }, { "ISR", "1973", "1973", "1", "w73" },
-			{ "ISR", "1982", "1982", "0.3", "lbw82" }, { "ISR", "2006", "2006", "0.3", "lbw06" }, { "ISR", "2023", "2025", "0.6", "gaza23" },
-			{ "PSE", "1967", "1967", "1", "w67" }, { "PSE", "1987", "1993", "0.5", "int1" }, { "PSE", "2000", "2005", "1", "int2" },
-			{ "PSE", "2008", "2009", "1.5", "gaza08" }, { "PSE", "2014", "2014", "1.5", "gaza14" }, { "PSE", "2023", "2025", "5", "gaza23" },
-			{ "LBN", "1975", "1990", "2.5", "lbw" }, { "LBN", "2006", "2006", "1", "lbw06" }, { "IRN", "1980", "1988", "2", "iiw" },
-			{ "IRQ", "1961", "1970", "0.5", "kurd" }, { "IRQ", "1974", "1975", "0.5", "kurd" }, { "IRQ", "1980", "1988", "2.5", "iiw" },
-			{ "IRQ", "1991", "1991", "2", "gulf" }, { "IRQ", "2003", "2011", "2.5", "iqw" }, { "IRQ", "2014", "2017", "2", "isw" },
-			{ "KWT", "1990", "1991", "2", "gulf" }, { "YEM", "1962", "1970", "1.5", "yew1" }, { "YEM", "1986", "1986", "1", "yew86" },
-			{ "YEM", "1994", "1994", "0.5", "yew94" }, { "YEM", "2015", "2025", "2", "yew" }, { "OMN", "1963", "1976", "0.3", "dhofar" },
-			{ "TUR", "1984", "1999", "0.3", "pkk" }, { "AZE", "1988", "1994", "1.5", "nkw" }, { "AZE", "2020", "2020", "0.5", "nkw2" },
-			{ "GEO", "1991", "1993", "1.5", "geow" }, { "GEO", "2008", "2008", "0.5", "ruge" }, { "TJK", "1992", "1997", "2.5", "tjw" },
-			{ "ARM", "1988", "1994", "1.5", "nkw" }, { "ARM", "2020", "2020", "1", "nkw2" }, { "CYP", "1974", "1974", "2", "cyw" },
-			{ "TLS", "1975", "1999", "1.5", "tlw" } };
+	//   사망 위험은 그해 생명표(전쟁 해의 실제 사망률)와 윤아님 전쟁 이벤트 deathAdd 에 이미 들어 있어 더하지 않음
+	//   이어지는 동안의 행복은 naturalChange 행복 목표에서 깎음 (전쟁 -8, 분쟁 -2)
 
 	private static final Map<String, String> WAR_NAME = Map.ofEntries(
 			Map.entry("ww2", "제2차 세계대전"), Map.entry("cjw", "중일전쟁"), Map.entry("cncw", "국공 내전"),
@@ -2031,7 +2032,18 @@ public class EngineService {
 			Map.entry("yew", "예멘 내전"), Map.entry("dhofar", "도파르 전쟁"), Map.entry("pkk", "쿠르드 분쟁"),
 			Map.entry("nkw", "나고르노카라바흐 전쟁"), Map.entry("nkw2", "제2차 나고르노카라바흐 전쟁"), Map.entry("geow", "조지아 내전"),
 			Map.entry("ruge", "러시아-조지아 전쟁"), Map.entry("tjw", "타지키스탄 내전"), Map.entry("cyw", "1974년 키프로스 전쟁"),
-			Map.entry("tlw", "인도네시아의 동티모르 점령"));
+			Map.entry("tlw", "인도네시아의 동티모르 점령"),
+			// 12/11 UCDP 연표로 새로 생긴 전쟁
+			Map.entry("w48", "제1차 중동전쟁"), Map.entry("inpk65", "제2차 인도-파키스탄 전쟁"), Map.entry("inpk71", "제3차 인도-파키스탄 전쟁"),
+			Map.entry("hyd", "하이데라바드 병합 작전"), Map.entry("telangana", "텔랑가나 무장봉기"), Map.entry("sinoind", "중국-인도 국경 전쟁"),
+			Map.entry("tws", "대만 해협 위기"), Map.entry("tw228", "2·28 사건"), Map.entry("tibet", "티베트 봉기"),
+			Map.entry("huk", "후크단 반란"), Map.entry("npa", "신인민군 무장 투쟁"), Map.entry("marawi", "마라위 전투"),
+			Map.entry("rms", "남말루쿠 분리 분쟁"), Map.entry("dari", "다룰 이슬람 반란"), Map.entry("papua", "서파푸아 분쟁"),
+			Map.entry("lb58", "1958년 레바논 위기"), Map.entry("jvp71", "1971년 JVP 봉기"), Map.entry("baloch", "발루치스탄 분쟁"),
+			Map.entry("ttp", "파키스탄 탈레반과의 전쟁"), Map.entry("irkurd", "이란 쿠르드 봉기"), Map.entry("mek", "무자헤딘 할크 무장 투쟁"),
+			Map.entry("ir63", "1963년 이라크 정변"), Map.entry("yem48", "1948년 예멘 정변"), Map.entry("hama82", "하마 봉기"),
+			Map.entry("lbw24", "2024년 이스라엘-헤즈볼라 전쟁"), Map.entry("irisr25", "이란-이스라엘 전쟁"), Map.entry("punjab", "펀자브 분쟁"),
+			Map.entry("kash", "카슈미르 분쟁"));
 
 	// 시작 소식 (코드|나라 가 있으면 그것, 없으면 코드, 그것도 없으면 '○○이 일어났다')
 	private static final Map<String, String> WAR_START = Map.ofEntries(
@@ -2074,27 +2086,15 @@ public class EngineService {
 		String cc = life.getCurrentCountry();
 		int age = life.getCurrentAge();
 		int year = life.getBirthYear() + age;
-		// 그해 가장 센 전쟁 (원작 warAt)
-		String[] now = null;
-		for (String[] w : ERA_WAR) {
-			if (w[0].equals(cc) && year >= Integer.parseInt(w[1]) && year <= Integer.parseInt(w[2])
-					&& (now == null || Double.parseDouble(w[3]) > Double.parseDouble(now[3]))) {
-				now = w;
-			}
-		}
-		if (now == null || Double.parseDouble(now[3]) < 0.5) {
+		// 그해가 들어 있는 전쟁 (12/11 WarTable: 같은 코드의 전쟁 해들을 이은 것, 처음·끝 해 포함)
+		String[] now = WarTable.warAt(cc, year);
+		if (now == null) {
 			return;
 		}
-		String id = now[4];
+		String id = now[0];
 		String key = id + "|" + cc;
-		// 같은 전쟁의 처음과 끝 해 (원작 warSpan: 강도와 상관없이 같은 코드 전체)
-		int from = 9999, to = 0;
-		for (String[] w : ERA_WAR) {
-			if (w[0].equals(cc) && w[4].equals(id)) {
-				from = Math.min(from, Integer.parseInt(w[1]));
-				to = Math.max(to, Integer.parseInt(w[2]));
-			}
-		}
+		int from = Integer.parseInt(now[1]);
+		int to = Integer.parseInt(now[2]);
 		String name = WAR_NAME.getOrDefault(id, "전쟁");
 		List<String> lines = new ArrayList<>();
 		int h = 0;
@@ -2106,7 +2106,7 @@ public class EngineService {
 			String c = life.getCountryName() == null ? "이 나라" : life.getCountryName();
 			lines.add("태어난 해, " + c + "에서는 " + iga(name) + " 이어지고 있었다.");
 		}
-		if (year == to && to < 2024 && !WAR_JOIN.contains(key)) {
+		if (year == to && to < WarTable.LAST_YEAR && !WAR_JOIN.contains(key)) {
 			lines.add(WAR_END.getOrDefault(key, WAR_END.getOrDefault(id, iga(name) + " 끝났다.")));
 			if (!WAR_END_SAD.contains(id) && !WAR_END_SAD.contains(key)) {
 				h = 4;
@@ -2165,7 +2165,7 @@ public class EngineService {
 	}
 
 	// 그해 일상 문장 (EngineStory) + 경조사·살림 비용 차감 (금액은 한국 체감 원으로 붙임)
-	//   경조사비 = 중위 소득 × 비율 × (내 소득/중위)^0.3 (0.6~1.8배) - 원작 친구 결혼식 공식
+	//   경조사비 = 중위 소득 × 비율 × spendScale (내 벌이에 따라 0.5~2배)
 	//   빚이 있거나 벌이·재산이 없으면 EngineStory 가 돈 안 드는 문장(음식 준비를 거듦 등)을 고름
 	private List<String> storyLines(LifeDTO life, CountryStatDTO stat, int age, int already) {
 		List<String> out = new ArrayList<>();
@@ -2192,7 +2192,7 @@ public class EngineService {
 		for (EngineStory.Story st : EngineStory.year(life, age, already, random, sibNow, sibYounger)) {
 			String text = st.text;
 			if (st.cost > 0 && age >= 18) {
-				double k = clamp(Math.pow(Math.max(life.getIncome(), 1) / med, 0.3), 0.6, 1.8);
+				double k = spendScale(life, med);
 				long pay = Math.round(med * st.cost * k);
 				// 한국 체감으로 너무 작은 금액이 나오지 않게 (가난한 나라 축의금이 7,700원으로 나왔음): 문장마다 최소 금액
 				int floorWon = COST_FLOOR.getOrDefault(st.id == null ? "" : st.id, 10000);
@@ -2301,7 +2301,9 @@ public class EngineService {
 			case "AGE":
 				return life.getCurrentAge() >= Integer.parseInt(target);
 			case "AGE_EXP":
-				double le = life.getLifeExpectancy() != null ? life.getLifeExpectancy() : 70;
+				// 12/11: 이 세대 기대수명 기준 (태어난 해 기대수명은 의료가 좋아지는 동안 산 사람에게 너무 쉬웠음), 없으면 예전 값
+				Double co = RealLifeTable.cohortLe(life.getBirthCountry(), life.getGender(), life.getBirthYear());
+				double le = co != null ? co : life.getLifeExpectancy() != null ? life.getLifeExpectancy() : 70;
 				return life.getCurrentAge() - le >= Double.parseDouble(target);
 			default:
 				return false;
@@ -2382,7 +2384,7 @@ public class EngineService {
 		return out;
 	}
 
-	// 은퇴할 때 연금 한 줄 (원작 pensionBase: 정식 일자리였던 사람만, 금액은 한 달 기준 한국 체감)
+	// 은퇴할 때 연금 한 줄 (12/11 pensionOf: 가입했던 사람만, 금액은 한 달 기준 한국 체감)
 	private String pensionText(LifeDTO life) {
 		Long p = life.getPension();
 		if (p != null && p / 12.0 * krwPerUsd(yearStat(life)) >= 10000) { // 한 달 1만 원도 안 되면 없는 것으로 (0원·5,000원 줄이 나왔음)
@@ -2391,7 +2393,7 @@ public class EngineService {
 		return " 받을 연금이 없어 모아 둔 돈과 가족에 기대어 살아야 한다.";
 	}
 
-	// 몇 살 고비마다: 같은 해 같은 나라에서 태어난 또래 중 지금도 살아 있는 비율 (원작 생명표로 계산)
+	// 몇 살 고비마다: 같은 해 같은 나라에서 태어난 또래 중 지금도 살아 있는 비율 (12/11부터 실제 생명표로 계산)
 	private static final java.util.Set<Integer> SURVIVAL_AGES = java.util.Set.of(1, 5, 15, 30, 45, 60, 75, 90);
 
 	// 같은 해 태어난 나라에서 태어난 또래의 생존율 s[나이] (s[0] = 1) - 0~110세 (11/26 점검)
@@ -2415,8 +2417,9 @@ public class EngineService {
 		for (int a = 0; a <= 110; a++) {
 			g.setCurrentAge(a);
 			CountryStatDTO st = yearStat(g);
-			double q = st == null ? baseDeathProb(life.getBirthCountry(), null, null, null, life.getGender(), a)
-					: baseDeathProb(life.getBirthCountry(), st.getLifeExpectancy(), st.getInfantMortality(), st.getU5Mortality(), life.getGender(), a);
+			// 12/11 실제 생명표 우선
+			double q = st == null ? ageQ(life.getBirthCountry(), life.getGender(), life.getBirthYear() + a, null, null, null, a)
+					: ageQ(life.getBirthCountry(), life.getGender(), life.getBirthYear() + a, st.getLifeExpectancy(), st.getInfantMortality(), st.getU5Mortality(), a);
 			s[a + 1] = Math.round(s[a] * (1 - q) * 1e6) / 1e6;
 		}
 		if (survivalCache.size() > 2000) {
@@ -3364,9 +3367,13 @@ public class EngineService {
 		double relRate = life.getRelation() > relGoal ? 0.12 + (0.25 - 0.12) * c : 0.12;
 		life.setRelation(life.getRelation() + (relGoal - life.getRelation()) * relRate);
 
-		// 4. 행복: 목표 = 나라 행복 기준(28 + 행복 점수×5.5) + 경제적 위치 + 관계 보정 + 건강 보정 - 빚 (어른은 -12)
+		// 4. 행복: 목표 = 나라 행복 기준(28 + happyBase×5.5) + 경제적 위치 + 관계 보정 + 건강 보정 - 빚 (어른은 -12)
 		//    경제적 위치: 어른은 (소득 위치 - 0.5)×18, 18세 미만·학생은 (가정형편-3)×3
-		double hapGoal = 28 + cNum(cc, 2) * 5.5;
+		double hapGoal = 28 + happyBase(stat) * 5.5; // 12/11: 원작 고정 행복 점수 대신 그해 GDP · 기대수명
+		// 12/11 전쟁·분쟁이 이어지는 동안 (그해 사는 나라 기준): 전쟁 -8, 분쟁 -2
+		//   전쟁 소식·역사 이벤트는 그해 한 번 행복을 깎지만, 행복은 해마다 목표 쪽으로 돌아가서 오래 이어지는 전쟁은 따로 깎음
+		int warLv = WarTable.level(cc, life.getBirthYear() + age);
+		hapGoal = hapGoal - (warLv == 2 ? 8 : warLv == 1 ? 2 : 0);
 		if (age >= 18 && !student) {
 			hapGoal = hapGoal + (lifePct(life, stat) - 0.5) * 18;
 		} else {
@@ -3636,17 +3643,16 @@ public class EngineService {
 		return idx - 1;
 	}
 
-	// 은퇴 나이 (원작 retireAge): 고소득국 65세, 유럽·중앙아시아 62세, 그 외 60세
-	//   한국·일본은 정년 60세 (한국 2016년 전, 일본 1998년 전은 55세)
-	//   2030년 이후 고소득국·중앙아시아·중국·한국·일본은 10년마다 +1세 (최대 +5)
+	// 은퇴 나이 (12/11 독자 설계: 나라별 정년 제도 + 그 밖은 소득 수준)
+	//   한국: 2016년 전 55세, 이후 60세 (정년 60세 의무화) / 일본: 1998년 전 55세, 이후 60세 (정년 60세 의무화)
+	//   중국: 남자 60세 · 여자 55세, 2025년부터 15년에 걸쳐 남자 63세 · 여자 58세로 (점진적 정년 연장)
+	//   그 밖: 그해 고소득국 65세, 옛 소련 나라(eca) 63세, 나머지 60세
+	//   2035년부터 고소득국 · 한국 · 일본은 고령화로 8년마다 +1세 (최대 +5)
 	private int retireAge(LifeDTO life, CountryStatDTO stat) {
 		String cc = life.getCurrentCountry();
 		String g = groupOf(cc, stat);
 		int year = life.getBirthYear() + life.getCurrentAge();
-		int add = 0;
-		if (year >= 2030 && (g.equals("hi") || g.equals("eca") || "CHN".equals(cc))) {
-			add = Math.min(5, (year - 2030) / 10 + 1);
-		}
+		int add = year >= 2035 ? Math.min(5, (year - 2035) / 8 + 1) : 0;
 		if ("KOR".equals(cc)) {
 			return year < 2016 ? 55 : 60 + add;
 		}
@@ -3654,37 +3660,34 @@ public class EngineService {
 			return year < 1998 ? 55 : 60 + add;
 		}
 		if ("CHN".equals(cc)) {
-			return 60 + Math.max(0, add - 3);
+			int up = year < 2025 ? 0 : Math.min(3, (year - 2025) / 5 + 1);
+			return ("F".equals(life.getGender()) ? 55 : 60) + up;
 		}
 		if (g.equals("hi")) {
 			return 65 + add;
 		}
-		if (g.equals("eca")) {
-			return 62 + add;
+		if ("eca".equals(CountryBase.region(cc))) {
+			return 63;
 		}
 		return 60;
 	}
 
-	// 연금 (원작 pensionBase): 고소득국·유럽중앙아시아는 모두, 그 외는 정식 일자리(비공식 고용 비율만큼 못 받음)만
-	//   연금 = 마지막 소득 × 대체율 (한국 31.2%, 일본 32.4%, 고소득국 45%, 그 외 35%), 최소 중위 소득 × 0.25
+	// 연금 (12/11 독자 설계)
+	//   받을 수 있는지: 그 일을 10년 이상 (한국 국민연금 최소 가입 기간) + 그 나라·그해 연금 가입률만큼의 확률
+	//     가입률 = 구매력 1인당 GDP의 로그에 비례 (1,500달러 5% → 40,000달러 95%), 옛 소련 나라(eca)는 국가 연금 전통으로 최소 80%
+	//   금액 = 마지막 소득 × 대체율, 대체율 = 일한 햇수 × 1.1%p (15~50%, 확정급여형 적립 방식을 단순화), 최소 중위 소득 × 0.2
 	private long pensionOf(LifeDTO life, CountryStatDTO stat) {
 		String cc = life.getCurrentCountry();
-		String g = groupOf(cc, stat);
-		boolean formal = g.equals("hi") || g.equals("eca");
-		if (!formal) {
-			double agri = 40;
-			RegionStatDTO rs = regionStat(life);
-			if (rs != null && rs.getAgriRate() != null) {
-				agri = rs.getAgriRate();
-			}
-			double informal = clamp(0.15 + 0.75 * agri / 100 + 0.45 * (1 - Math.min(1, toPpp(gdpOf(stat)) / 40000)), 0.08, 0.95);
-			formal = life.getJobYears() >= 10 && random.nextDouble() > informal;
+		double ppp = Math.max(1500, toPpp(gdpOf(stat)));
+		double cover = clamp(0.05 + 0.9 * Math.log(ppp / 1500) / Math.log(40000.0 / 1500), 0.05, 0.95);
+		if ("eca".equals(CountryBase.region(cc))) {
+			cover = Math.max(cover, 0.8);
 		}
-		if (!formal) {
+		if (life.getJobYears() < 10 || random.nextDouble() > cover) {
 			return 0;
 		}
-		double rate = "KOR".equals(cc) ? 0.312 : "JPN".equals(cc) ? 0.324 : g.equals("hi") ? 0.45 : 0.35;
-		return Math.round(Math.max(medIncome(cc, stat) * 0.25, life.getIncome() * rate));
+		double rate = clamp(life.getJobYears() * 0.011, 0.15, 0.5);
+		return Math.round(Math.max(medIncome(cc, stat) * 0.2, life.getIncome() * rate));
 	}
 
 	// 1년 직업 처리 (새 나이 기준)
@@ -3698,7 +3701,7 @@ public class EngineService {
 			life.setJobYears(0);
 		}
 
-		// 1. 정년 은퇴 (원작 연금 규칙)
+		// 1. 정년 은퇴 (은퇴 나이 retireAge · 연금 pensionOf)
 		//    은퇴 나이 전에 시작한 일만 정년 은퇴, 은퇴 후 다시 구한 일은 75세 또는 건강 40 미만까지
 		if ("EMPLOYED".equals(life.getJobStatus()) && age >= retireAge(life, stat)) {
 			boolean rehired = age - life.getJobYears() >= retireAge(life, stat);
@@ -3722,7 +3725,7 @@ public class EngineService {
 			}
 		}
 
-		// 1-0. 은퇴 나이가 지났는데 일이 없는 사람(실직·처음부터 무직)은 은퇴로 처리 (원작 연금 규칙, 소득 0이면 기본 연금만)
+		// 1-0. 은퇴 나이가 지났는데 일이 없는 사람(실직·처음부터 무직)은 은퇴로 처리 (pensionOf, 소득 0이면 기본 연금만)
 		//      (안 하면 실직 상태로 평생 남아 연금도, 다시 일하기도 못 함)
 		boolean jobless = life.getJobStatus() == null || "UNEMPLOYED".equals(life.getJobStatus());
 		if (jobless && age >= retireAge(life, stat) && !"ENROLLED".equals(life.getSchoolStatus())) {
@@ -4075,47 +4078,46 @@ public class EngineService {
 		}
 	}
 
-	// ================= 대학 등록금 (원작 TUI · tuiStart · tuiYear 그대로, 11/23) =================
-	//   등록금을 따로 계산하는 나라는 원작처럼 한국·중국·일본·베트남만 (그 밖의 나라는 원작에도 등록금 계산이 없음)
-	//   한 해 등록금 = 중위 소득 × {국공립, 사립} 비율 × 그해 배율 (사립에 갈 확률은 나라마다, 입학 때 한 번 정함)
-	//   장학금 (학부만): 한국 2012년~ 국가장학금 (형편별 확률·금액, 1분위는 전액) · 중국 2007년~ 국가 조학금 ·
-	//                    베트남 2020년~ 성적 장학금 (지식 65 넘으면 학기마다 기회, 사립은 1/4)
-	//   부모님 몫 = (등록금 − 장학금) × 형편별 비율 (원작 FAM_PAY 0·5·20·45·75·100%, 중국은 60·85·100·100·100%)
-	//               부모님이 안 계시거나 결혼했거나 30세 넘으면 0, 다이아수저 중 아주 부유한 집(원작 rich)은 100%
-	//   나머지는 스스로 마련 (모자라면 빚, 대출이 있는 나라·해는 '학자금 대출'로 기록)
-	private static final double[] FAM_PAY = { 0, 0.05, 0.2, 0.45, 0.75, 1 };
-	private static final double[] CHN_FP = { 0, 0.6, 0.85, 1, 1, 1 };
-	private static final double[] KR_P = { 0, 0.8, 0.75, 0.6, 0.3, 0.02 };
-	private static final double[] KR_A = { 0, 0.17, 0.125, 0.105, 0.1, 0.03 };
-	private static final double[] CN_P = { 0, 0.7, 0.5, 0.2, 0.03, 0 };
-	// {국공립 비율, 사립 비율, 사립에 갈 확률}
-	private static final Map<String, double[]> TUI_F = Map.of(
-			"KOR", new double[] { 0.125, 0.225, 0.78 }, "CHN", new double[] { 0.107, 0.41, 0.22 },
-			"JPN", new double[] { 0.155, 0.28, 0.73 }, "VNM", new double[] { 0.25, 0.55, 0.25 });
-	// 연도별 배율 {연도, 배율} (없으면 1)
-	private static final Map<String, double[][]> TUI_Y = Map.of(
-			"CHN", new double[][] { { 0, 0 }, { 1989, 2.7 }, { 1994, 4.5 }, { 1997, 6.7 }, { 2000, 11 }, { 2005, 5.7 }, { 2010, 2.8 }, { 2015, 1.7 }, { 2020, 1.15 }, { 2023, 1 } },
-			"JPN", new double[][] { { 0, 0.15 }, { 1976, 0.35 }, { 1980, 0.5 }, { 1990, 0.67 }, { 2000, 0.87 }, { 2005, 1 } },
-			"VNM", new double[][] { { 0, 0.6 }, { 2023, 1 } });
+	// ================= 대학 등록금 (12/11 독자 설계) =================
+	//   모든 나라: 한 해 등록금 = 그해 1인당 GDP × 비율 (국공립 · 사립), 사립에 갈 확률은 나라마다 (입학 때 한 번 정함)
+	//     비율 기준점: 2020년대 등록금 ÷ 1인당 GDP 대략값 (한국 사립 약 0.18 · 국공립 약 0.09, 일본 국립 약 0.12 · 사립 약 0.21,
+	//     중국 공립 약 0.06, 인도 사립 공대 약 0.5) → 고소득국 국공립 0.09 · 사립 0.2, 그 밖은 국공립 0.06 · 사립 0.4
+	//   등록금이 없는 곳: 북한, 중국 1989년 전, 베트남 1990년 전 (freeUni, 전부 무상)
+	//   국공립만 무상 (사립을 고르면 사립 등록금): 걸프 6개국 · 브루나이 (자국민), 이란 · 스리랑카, 튀르키예 2012년부터
+	//   장학금 (학부만): 한국 2012년~ 국가장학금 (형편 1~4, 1이면 전액), 중국 2007년~ 국가 조학금 (형편 1~2),
+	//     그 밖은 성적 장학금 (지식 80 넘으면 25% 확률로 등록금 절반)
+	//   부모님 몫 = (등록금 − 장학금) × famShare (형편 1~5: 0 · 15 · 40 · 65 · 90%, 동아시아는 +15%p, 아주 부유하면 100%)
+	//               부모님이 안 계시거나 결혼했거나 30세 넘으면 0
+	//   나머지는 스스로 마련 (모자라면 빚, 학자금 대출 제도가 있는 나라·해는 '학자금 대출'로 기록)
+	private static final Map<String, Double> PRIV_SHARE = Map.of(
+			"KOR", 0.8, "JPN", 0.75, "TWN", 0.65, "PHL", 0.6, "IDN", 0.55, "BGD", 0.45);
+	private static final java.util.Set<String> PUBLIC_FREE = java.util.Set.of("ARE", "BHR", "KWT", "OMN", "QAT", "SAU", "BRN", "IRN", "LKA");
+	private static final java.util.Set<String> FAMILY_PAYS = java.util.Set.of("KOR", "CHN", "JPN", "TWN", "VNM", "HKG", "MAC", "SGP");
+
+	// 부모님이 대 주는 몫 (형편 1~5)
+	private static double famShare(int q, String cc) {
+		double[] base = { 0, 0, 0.15, 0.4, 0.65, 0.9 };
+		double m = base[Math.max(0, Math.min(5, q))];
+		if (q > 1 && FAMILY_PAYS.contains(cc)) {
+			m = m + 0.15;
+		}
+		return Math.min(1, m);
+	}
+
+	// 사립 대학에 갈 확률 (나라 값이 없으면 지역 기본값)
+	private static double privShare(String cc) {
+		Double v = PRIV_SHARE.get(cc);
+		if (v != null) {
+			return v;
+		}
+		String r = CountryBase.region(cc);
+		return "sa".equals(r) ? 0.35 : "eca".equals(r) ? 0.15 : "mena".equals(r) ? 0.25 : 0.3;
+	}
 
 	private static final class Tui {
 		double fee, schol, fam, rest, famShare;
 		String scholName;
 		boolean priv;
-	}
-
-	private double tuiStep(String cc, int y) {
-		double[][] t = TUI_Y.get(cc);
-		if (t == null) {
-			return 1;
-		}
-		double k = 1;
-		for (double[] row : t) {
-			if (y >= row[0]) {
-				k = row[1];
-			}
-		}
-		return k;
 	}
 
 	private boolean freeUni(LifeDTO life) {
@@ -4124,51 +4126,48 @@ public class EngineService {
 		return "PRK".equals(cc) || "CHN".equals(cc) && y < 1989 || "VNM".equals(cc) && y < 1990;
 	}
 
+	// 학자금 대출 제도가 있는 나라·해 (제도 시작 연도)
 	private boolean stuLoanOK(LifeDTO life) {
 		int y = life.getBirthYear() + life.getCurrentAge();
 		String cc = life.getCurrentCountry();
-		return "KOR".equals(cc) && y >= 2009 || "JPN".equals(cc) && y >= 1953 || "CHN".equals(cc) && y >= 1999;
+		return "KOR".equals(cc) && y >= 2009 || "JPN".equals(cc) && y >= 1953 || "CHN".equals(cc) && y >= 1999
+				|| "MYS".equals(cc) && y >= 1997 || "THA".equals(cc) && y >= 1996;
 	}
 
 	// 이번 등록금 (grad: 대학원이면 장학금 없음) - 등록금을 계산하지 않는 나라면 null
 	private Tui tuition(LifeDTO life, CountryStatDTO stat, double med, boolean grad) {
 		String cc = life.getCurrentCountry();
-		double[] f = TUI_F.get(cc);
-		if (f == null || freeUni(life)) {
+		if (freeUni(life)) {
 			return null;
 		}
 		int y = life.getBirthYear() + life.getCurrentAge();
 		int q = (int) clamp(life.getWealthClass(), 1, 5);
-		// 국공립·사립과 국가장학금 여부는 입학 때 한 번 정한 것처럼 인생마다 늘 같게
+		boolean rich = "hi".equals(groupOf(cc, stat));
+		// 국공립·사립과 장학금 여부는 입학 때 한 번 정한 것처럼 인생마다 늘 같게
 		java.util.SplittableRandom r = new java.util.SplittableRandom(life.getLifeId() * 131L + (grad ? 7 : 3));
 		Tui t = new Tui();
-		t.priv = r.nextDouble() < f[2];
-		t.fee = med * (t.priv ? f[1] : f[0]) * tuiStep(cc, y);
+		t.priv = r.nextDouble() < privShare(cc);
+		boolean publicFree = PUBLIC_FREE.contains(cc) || "TUR".equals(cc) && y >= 2012;
+		double ratio = t.priv ? (rich ? 0.2 : 0.4) : publicFree ? 0 : (rich ? 0.09 : 0.06);
+		t.fee = gdpOf(stat) * ratio;
 		if (t.fee <= 0) {
 			return null;
 		}
 		double sr = r.nextDouble();
-		if (!grad && "KOR".equals(cc) && y >= 2012 && sr < KR_P[q] + (q == 4 && y >= 2025 ? 0.2 : 0)) {
-			t.schol = Math.min(t.fee, q == 1 ? t.fee : med * KR_A[q]);
+		if (!grad && "KOR".equals(cc) && y >= 2012 && q <= 4) {
+			double[] cover = { 0, 1, 0.6, 0.4, 0.15 };
+			t.schol = t.fee * cover[q];
 			t.scholName = "국가장학금";
-		} else if (!grad && "CHN".equals(cc) && y >= 2007 && sr < CN_P[q]) {
-			t.schol = Math.min(t.fee, med * 0.055 * tuiStep(cc, y));
+		} else if (!grad && "CHN".equals(cc) && y >= 2007 && q <= 2) {
+			t.schol = t.fee * (q == 1 ? 0.8 : 0.5);
 			t.scholName = "국가 조학금";
-		} else if (!grad && "VNM".equals(cc) && y >= 2020) {
-			int n = 0;
-			for (int i = 0; i < 2; i++) {
-				if (random.nextDouble() < clamp((life.getKnowledge() - 65) / 170, 0, 0.2) * (t.priv ? 0.25 : 1)) {
-					n++;
-				}
-			}
-			if (n > 0) {
-				t.schol = Math.min(t.fee, t.fee / 2 * n);
-				t.scholName = "학업 장려 장학금";
-			}
+		} else if (!grad && life.getKnowledge() >= 80 && sr < 0.25) {
+			t.schol = t.fee * 0.5;
+			t.scholName = "성적 장학금";
 		}
 		double m = 0;
 		if (!"N".equals(life.getParentAlive()) && !"Y".equals(life.getMarriedYn()) && life.getCurrentAge() < 30) {
-			m = richLevel(life) > 0 ? 1 : "CHN".equals(cc) ? CHN_FP[q] : FAM_PAY[q];
+			m = richLevel(life) > 0 ? 1 : famShare(q, cc);
 		}
 		t.famShare = m;
 		t.fam = (t.fee - t.schol) * m;
@@ -4223,7 +4222,7 @@ public class EngineService {
 		}
 		Tui t = tuition(life, stat, med, grad);
 		if (t == null) {
-			return; // 원작처럼 이 나라는 등록금을 따로 계산하지 않음
+			return; // 등록금이 없음 (무상 대학이거나 국공립 무상)
 		}
 		book(life, grad ? "대학원 등록금" : "대학 등록금", -t.fee);
 		if (t.schol > 0) {
@@ -4478,7 +4477,7 @@ public class EngineService {
 		if (!canGetJob(life, stat)) {
 			return;
 		}
-		// 범죄 기록 (원작 recW · jobSure): 출소 뒤 6년까지는 그대로, 그 뒤 5년마다 절반 → 0.5 × 무게 확률로 그해 일자리 없음
+		// 범죄 기록 (recordWeight): 출소 뒤 3년까지는 그대로, 그 뒤 반감기 4년 → 0.5 × 무게 확률로 그해 일자리 없음
 		//   새로고침·이어하기에도 같은 결과가 나오게 인생·나이로 정한 난수
 		double rw = recordWeight(life);
 		if (rw > 0 && new java.util.SplittableRandom(life.getLifeId() * 7919L + life.getCurrentAge() * 31L).nextDouble() < 0.5 * rw) {
@@ -4849,7 +4848,7 @@ public class EngineService {
 	//   ① 첫 직장 살림 밑천: 30세 전 첫 일자리, 동수저 이상 → 형편 위치 소득 × 15% × (형편−1)
 	//   ② 학창 시절 빚 갚아 줌: 32세 전·빚이 있고·대학을 다녔고·금수저 이상 → 해마다 금 25% · 다이아 50% 확률, 한 번
 	//      (갚아 주는 돈: 중위 소득 × 금 0.6 · 다이아 1.5까지)
-	//   ③ 일자리를 찾는 동안 생활비: 35세 전·미혼·금수저 이상 → 중위 소득 × 원작 FAM_PAY × 0.6 (아주 부유하면 ×1)
+	//   ③ 일자리를 찾는 동안 생활비: 35세 전·미혼·금수저 이상 → 중위 소득 × famShare × 0.6 (아주 부유하면 ×1)
 	//   ④ 아주 부유한 집 (원작 rich): 다이아수저 가운데 5% (그중 10%는 더 부유) →
 	//      18~25세 해마다 중위 소득 × 0.35 (더 부유 1.3), 28~45세에 한 번 재산 일부를 미리 물려줌 (해마다 12%)
 	//   ⑤ 집 살 때 도움: 45세 전·은수저 이상·한 번 → 중위 소득 × (형편−2) × (동아시아 1.5 · 그 밖 0.5)
@@ -4927,7 +4926,7 @@ public class EngineService {
 		}
 		// ③ 일자리를 찾는 동안 생활비
 		if (!student && !married && age < 35 && age >= 18 && q >= 4 && "UNEMPLOYED".equals(life.getJobStatus())) {
-			double a = med * FAM_PAY[q] * (rich > 0 ? 1 : 0.6) * 0.3; // 한 해 생활비 몫 (원작 q × FAM_PAY, q = 최소 생활비 중위 30%)
+			double a = med * famShare(q, life.getCurrentCountry()) * (rich > 0 ? 1 : 0.6) * 0.3; // 한 해 생활비 몫 (12/11 famShare, 최소 생활비 = 중위 30%)
 			life.setAssets(life.getAssets() + Math.round(a));
 			book(life, "부모님이 보내 준 생활비", a);
 			if (!s.done.containsKey("PAR_LIVE")) {
@@ -5452,7 +5451,7 @@ public class EngineService {
 	}
 
 	// 출산 비용: 병원비 중위 소득 3% + 한국 2010년~ 산후조리원 10% (2023년 평균 약 286만 원, 보건복지부)
-	//   내 벌이에 따라 0.6~1.8배, 벌이도 재산도 없으면 안 냄 (아이 키우는 비용은 해마다 따로)
+	//   내 벌이에 따라 0.5~2배 (spendScale), 벌이도 재산도 없으면 안 냄 (아이 키우는 비용은 해마다 따로)
 	private void birthCost(LifeDTO life, int age) {
 		if (age < 18 || life.getIncome() <= 0 && life.getAssets() <= 0) {
 			return;
@@ -5460,7 +5459,7 @@ public class EngineService {
 		CountryStatDTO st = yearStat(life);
 		double med = medIncome(life.getCurrentCountry(), st);
 		boolean pp = "KOR".equals(life.getCurrentCountry()) && life.getBirthYear() + age >= 2010;
-		double k = clamp(Math.pow(Math.max(life.getIncome(), 1) / med, 0.3), 0.6, 1.8);
+		double k = spendScale(life, med);
 		long pay = Math.round(med * (0.03 + (pp ? 0.1 : 0)) * k);
 		life.setAssets(life.getAssets() - pay);
 		book(life, pp ? "출산·산후조리 비용" : "출산 비용", -pay);
@@ -6153,7 +6152,7 @@ public class EngineService {
 			return;
 		}
 		double med = medIncome(life.getCurrentCountry(), yearStat(life));
-		double k = clamp(Math.pow(Math.max(life.getIncome(), 1) / med, 0.3), 0.6, 1.8);
+		double k = spendScale(life, med);
 		long pay = Math.round(med * ratio * k);
 		life.setAssets(life.getAssets() - pay);
 		book(life, label, -pay);
@@ -6224,7 +6223,8 @@ public class EngineService {
 		life.setRelation(life.getRelation() - 4);
 	}
 
-	// 범죄 기록 무게 (원작 recW): 수감 중 1, 출소 뒤 6년까지 1, 그 뒤 5년마다 절반, 기록 없으면 0
+	// 범죄 기록 무게 (12/11 독자 설계): 수감 중 · 출소 뒤 3년까지 1, 그 뒤 반감기 4년으로 줄어듦, 기록 없으면 0
+	//   출소 직후 몇 년이 취업에 가장 불리하고 시간이 지날수록 낙인이 옅어진다는 흐름을 단순화
 	private static double recordWeight(LifeDTO life) {
 		if (inPrison(life)) {
 			return 1;
@@ -6234,7 +6234,7 @@ public class EngineService {
 			return 0;
 		}
 		int t = life.getCurrentAge() - (pr[0] + pr[1]); // 출소 뒤 지난 햇수
-		return t <= 6 ? 1 : Math.pow(0.5, (t - 6) / 5.0);
+		return t <= 3 ? 1 : Math.pow(0.5, (t - 3) / 4.0);
 	}
 
 	// 교도소 안에서의 한 해 (원작 pr_visit · pr_novisit 갈래를 우리 말로)
@@ -6265,9 +6265,9 @@ public class EngineService {
 		switch (action) {
 		case "MARRY": // 결혼
 			life.setMarriedYn("Y");
-			// 원작 살림: 배우자가 가져온 돈 + / 결혼식 비용 − (중위 소득 기준, 내 벌이에 따라 0.6~1.8배)
-			// 원작 marry(): 결혼식 비용 = 중위 소득 × 0.4 (남아시아는 혼례가 커서 × 1.2)
-			//   부모님이 살아 계시고 45세 전이면 형편(1~5)에 따라 5·20·40·60·80%를 보태 주심 (중위 소득의 3%가 안 되면 없음)
+			// 살림: 배우자가 가져온 돈 + / 결혼식 비용 −
+			// 결혼식 비용 (12/11 독자 설계) = 그해 1인당 GDP × 0.45 (남아시아는 혼례가 커서 × 1.0)
+			//   부모님이 살아 계시고 45세 전이면 형편(1~5)에 따라 0·15·35·60·85%를 보태 주심 (중위 소득의 2%가 안 되면 없음)
 			if (age >= 18) {
 				CountryStatDTO wst = yearStat(life);
 				double med = medIncome(life.getCurrentCountry(), wst);
@@ -6276,12 +6276,12 @@ public class EngineService {
 				Cand wc = cand(life, wf, engState(life).candK);
 				long brought = Math.round(candSaved(wc, med, Math.max(18, age + wc.gap)));
 				engState(life).wedFrozen = true;
-				long wedding = Math.round(med * ("sa".equals(groupOf(life.getCurrentCountry(), wst)) ? 1.2 : 0.4));
+				long wedding = Math.round(gdpOf(wst) * ("sa".equals(CountryBase.region(life.getCurrentCountry())) ? 1.0 : 0.45));
 				long help = 0;
 				if (!"N".equals(life.getParentAlive()) && age < 45) {
-					double[] share = { 0.05, 0.2, 0.4, 0.6, 0.8 };
+					double[] share = { 0, 0.15, 0.35, 0.6, 0.85 };
 					help = Math.round(wedding * share[Math.max(1, Math.min(5, life.getWealthClass())) - 1]);
-					if (help < med * 0.03) {
+					if (help < med * 0.02) {
 						help = 0;
 					}
 				}
@@ -6347,7 +6347,7 @@ public class EngineService {
 				life.setJobYears(0);
 			}
 			break;
-		case "EARLY_RETIRE": // 조기 은퇴: 정년 은퇴와 같은 연금 규칙 (원작 pensionBase)
+		case "EARLY_RETIRE": // 조기 은퇴: 정년 은퇴와 같은 연금 규칙 (pensionOf)
 			if ("EMPLOYED".equals(life.getJobStatus())) {
 				life.setJobStatus("RETIRED");
 				life.setPension(pensionOf(life, yearStat(life)));
@@ -6401,7 +6401,7 @@ public class EngineService {
 	// ================= C07 사망 판정 =================
 
 	// 올해 사망 확률 (0 ~ 1) - 원작 deathParts 기준
-	// 1. 원작 생명표로 나이·성별 기본 확률 q
+	// 1. 그해 실제 생명표로 나이·성별 기본 확률 q (12/11, 없으면 모델 생명표)
 	// 2. 배율: 건강(기준 건강보다 낮을수록 ↑) × 경제적 위치(낮을수록 ↑) × 권역 보정
 	// 3. 확률 = 1 - (1 - q)^배율 (배율 0.25 ~ 9, 85세부터 배율 효과 줄임)
 	private double deathRate(LifeDTO life, CountryStatDTO stat) {
@@ -6411,7 +6411,9 @@ public class EngineService {
 		}
 		String cc = life.getCurrentCountry();
 		String g = groupOf(cc, stat);
-		double q = lifeTable(cc, stat, life.getGender())[age];
+		// 12/11 재보정: 실제 생명표(그해·그 나라·성별)가 있으면 그 값, 없으면 모델 생명표
+		Double realQ = RealLifeTable.q(cc, life.getGender(), life.getBirthYear() + age, age);
+		double q = realQ != null ? realQ : lifeTable(cc, stat, life.getGender())[age];
 
 		// 건강: e^((기준 건강 - 내 건강) × 0.03), 5세 미만 0.02, 최소 0.5
 		//   기준 건강: 15세 미만은 아이 기준 건강, 그 외 기대 건강 - 50세 이후 (나이-50)×0.08
@@ -7286,24 +7288,28 @@ public class EngineService {
 			life.setRelation(life.getRelation() - 0.4);
 		}
 		if (s.lotto) {
-			double c = med * ("hi".equals(groupOf(life.getCurrentCountry(), stat)) ? 0.009 : 0.006) * 0.82; // 원작 lottoCost
+			// 12/11 독자 계산: 한 주 5장 · 한 해 260장, 한 장 값 = 1인당 GDP × 0.0022% (한국 1,000원 ÷ 1인당 GDP 약 4,500만 원)
+			//   당첨 확률은 6/45 로또식 (1등 1/8,145,060 · 2등 6/8,145,060 · 3등 1/35,724) × 260장, 한국 밖은 1등 절반 (판매 규모가 작음)
+			//   당첨금은 1인당 GDP 기준 (1등 약 45배 · 2등 1.2배 · 3등 0.033배, 한국 평균 당첨금 비율)
+			double gdpL = gdpOf(stat);
+			double c = gdpL * 2.2e-5 * 260;
 			life.setAssets(life.getAssets() - Math.round(c));
 			book(life, "복권 값", -c);
-			double r = random.nextDouble(), n = "KOR".equals(life.getCurrentCountry()) ? 32e-6 : 15e-6;
+			double r = random.nextDouble(), n = 260.0 / 8145060 * ("KOR".equals(life.getCurrentCountry()) ? 1 : 0.5);
 			if (r < n) {
-				double a = med * 45 * (0.6 + random.nextDouble() * 0.8);
+				double a = gdpL * 45 * (0.6 + random.nextDouble() * 0.8);
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 12);
 				parentNote(life, "복권 1등에 당첨되었다! 세금을 떼고 " + won(life, a) + "이 들어왔다. 몇 번이고 번호를 다시 맞춰 보았다.");
-			} else if (r < n + 19e-5) {
-				double a = med * 1.2;
+			} else if (r < n + 260.0 * 6 / 8145060) {
+				double a = gdpL * 1.2;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 6);
 				parentNote(life, "복권 2등에 당첨되었다. " + won(life, a) + ", 큰돈이었지만 삶이 바뀔 만큼은 아니었다.");
-			} else if (r < n + 19e-5 + 0.0073) {
-				double a = med * 0.045;
+			} else if (r < n + 260.0 * 6 / 8145060 + 260.0 / 35724) {
+				double a = gdpL * 0.033;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 3);
@@ -7792,7 +7798,7 @@ public class EngineService {
 			life.setInvestType(o.act.substring(4));
 			invested = true;
 		}
-		// 배우자 주식 권유 (원작 pstock): 모은 돈의 절반, 45% 크게 잃음 · 30% 제자리 · 25% 꽤 벎
+		// 배우자 주식 권유 (pstock): 모은 돈의 절반을 넣고 수익률은 정규분포 (평균 +4%, 표준편차 35%)
 		if ("PSTOCK_GO".equals(o.act)) {
 			text = text + " " + pstock(life);
 		}
@@ -8146,12 +8152,13 @@ public class EngineService {
 		return life;
 	}
 
-	// 배우자 주식 권유 결과 (원작 pstock 확률·크기 그대로)
+	// 배우자 주식 권유 결과 (12/11 독자 설계): 모은 돈의 절반을 넣고 몇 년 뒤 수익률 = 정규분포 (평균 +4%, 표준편차 35%)
+	//   −10% 아래면 손실 (약 34%), +10% 위면 이익 (약 43%), 그 사이는 제자리 — 개별 종목 투자의 큰 변동성을 단순화
 	private String pstock(LifeDTO life) {
 		double t = Math.max(0, life.getAssets()) * 0.5;
-		double n = random.nextDouble();
-		if (n < 0.45) {
-			long loss = Math.round(t * (0.3 + random.nextDouble() * 0.4));
+		double ret = 0.04 + 0.35 * random.nextGaussian();
+		if (ret < -0.1) {
+			long loss = Math.round(t * Math.min(0.9, -ret));
 			life.setAssets(life.getAssets() - loss);
 			book(life, "주식 (배우자 권유)", -loss);
 			life.setHappiness(life.getHappiness() - 8);
@@ -8159,12 +8166,12 @@ public class EngineService {
 			fixStats(life);
 			return "주가가 곤두박질쳤다. 넣은 돈의 상당 부분을 잃었다. (−" + won(life, loss) + ")";
 		}
-		if (n < 0.75) {
+		if (ret <= 0.1) {
 			life.setHappiness(life.getHappiness() - 1);
 			fixStats(life);
 			return "주가는 오르락내리락하다 제자리로 돌아왔다. 마음고생만 했다.";
 		}
-		long gain = Math.round(t * (0.15 + random.nextDouble() * 0.35));
+		long gain = Math.round(t * Math.min(1.5, ret));
 		life.setAssets(life.getAssets() + gain);
 		book(life, "주식 (배우자 권유)", gain);
 		life.setHappiness(life.getHappiness() + 5);

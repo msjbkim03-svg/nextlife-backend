@@ -3,6 +3,7 @@ package com.example.demo.result;
 import org.springframework.stereotype.Service;
 
 import com.example.demo.engine.EngineService;
+import com.example.demo.engine.RealLifeTable;
 
 @Service
 public class ResultService {
@@ -28,6 +29,8 @@ public class ResultService {
 		result.setEvents(resultDao.selectEventLogs(lifeId));	// 인생 기록 전체 (LIFE_EVENT_LOG)
 		result.setQuests(resultDao.selectQuests(lifeId));		// 퀘스트 달성 여부 (LIFE_QUEST, 비회원은 빈 목록)
 		result.setPointEarned(resultDao.selectEarnedPoint(lifeId));	// 받은 포인트 (POINT_HISTORY)
+		// 12/11 이 세대 기대수명: 태어난 해 하나가 아니라 살아가는 해마다 그해 생명표로 (실제 생명표가 없는 나라면 null → 화면은 예전 값)
+		result.setCohortLe(RealLifeTable.cohortLe(result.getBirthCountry(), result.getGender(), result.getBirthYear()));
 		// 평균 소득을 진행 화면처럼 '한국 체감 원'으로 보여 주려고 (세상을 떠난 해 · 나라 기준 배율)
 		try {
 			int age = result.getDeathAge() == null ? 0 : result.getDeathAge();

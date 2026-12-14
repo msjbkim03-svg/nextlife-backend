@@ -9,6 +9,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1651,6 +1652,11 @@ public class EngineService {
 		if (RealLifeTable.has(life.getBirthCountry(), life.getGender())) {
 			sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
 			sources.add(0, "UN 세계인구전망 2024 생명표 · CC BY 3.0 IGO");
+		}
+		// 12/14: 사망 원인 표(stat 모드)는 IHME GBD 자료라 출처를 밝혀야 함 (IHME 비영리 이용 조건). simple 모드면 안 씀
+		if (!"simple".equals(deathCauseMode)) {
+			sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
+			sources.add(Math.min(1, sources.size()), "사망 원인 비율: IHME 세계질병부담 연구(GBD) 2023");
 		}
 		Map<String, String> wear = new HashMap<>();
 		try {
@@ -6473,9 +6479,20 @@ public class EngineService {
 
 	private static final double[] AGE_CAL = { 0.91, 0.89, 0.86, 0.94, 1.07, 1.15, 1.19, 1.22, 1.22, 1.21, 1.2 };
 
-	// 사망 원인: 권역·나이대별 사망 원인 비율로 결정 (데이터가 없으면 임시 원인)
+	// 사망 원인 표를 쓸지 정하는 스위치 (12/14)
+	//   stat(기본): REGION_DEATH_CAUSE 표(IHME GBD 기반 추정)의 권역·나이대별 비율로 뽑음
+	//   simple: 표를 쓰지 않고 나이대만으로 정함 (감염병·사고·질병·노환)
+	//   IHME GBD 자료는 비영리 사용만 무료라, 광고·유료 기능을 붙이기 전에 application.properties에
+	//   engine.death-cause=simple 한 줄을 넣으면 됨 (테이블·데이터는 그대로)
+	@Value("${engine.death-cause:stat}")
+	private String deathCauseMode;
+
+	// 사망 원인: 권역·나이대별 사망 원인 비율로 결정 (데이터가 없거나 simple 모드면 나이대로 정함)
 	private String deathCause(LifeDTO life) {
 		int age = life.getCurrentAge();
+		if ("simple".equals(deathCauseMode)) {
+			return simpleCause(age);
+		}
 		String group = "70+";
 		if (age < 5) {
 			group = "0-4";
@@ -6510,13 +6527,15 @@ public class EngineService {
 			return causeLabel(list.get(list.size() - 1).getCauseName(), age);
 		}
 
-		// 데이터가 없을 때 임시 원인
+		return simpleCause(age);
+	}
+
+	// 나이대만으로 정하는 사망 원인 (표 데이터가 없을 때, simple 모드일 때)
+	private String simpleCause(int age) {
 		if (age < 5) {
 			return "감염병";
-		} else if (age < 15) {
-			return "사고";
 		} else if (age < 50) {
-			return random.nextBoolean() ? "사고" : "질병";
+			return random.nextBoolean() ? "사고" : "질병"; // 5~49세: 사고와 병이 반반 (12/14: 아이도 병으로 떠날 수 있게)
 		} else if (age < 70) {
 			return "질병";
 		}

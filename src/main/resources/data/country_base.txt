@@ -1,4 +1,4 @@
-# 환승인생 나라 기본값 (12/11 독자 데이터, 원작 COUNTRY_TAB 대체)
+# 환승인생 나라 기본값 (12/11 독자 데이터)
 # country,region,gini,giniSource,sexGap,r514
 #  region: 세계은행 지역 분류 (eap 동아시아·태평양, sa 남아시아, eca 유럽·중앙아시아, mena 중동) - AFG·PAK 은 2023년 전 분류(남아시아) 유지
 #          고소득국(hi)은 여기 없음: 엔진이 그해 1인당 GDP 13,000달러 이상이면 hi 로 판단

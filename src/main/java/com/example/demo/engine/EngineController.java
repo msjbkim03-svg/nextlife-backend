@@ -217,7 +217,7 @@ public class EngineController {
 		return ResponseEntity.ok(out);
 	}
 
-	// C03 잠시 멈춤 (원작 reflect): 5·15·30·50·70세에 적은 한 줄을 인생 기록에 남김
+	// C03 잠시 멈춤: 5·15·30·50·70세에 적은 한 줄을 인생 기록에 남김
 	//   POST /api/engine/note  { lifeId, text, atAge, guestToken }  → 남긴 문장 (따옴표 포함)
 	@PostMapping("/api/engine/note")
 	public ResponseEntity<?> note(@RequestBody EngineRequestDTO req,

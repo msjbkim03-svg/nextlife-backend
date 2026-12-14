@@ -1,4 +1,4 @@
-# 환승인생 전쟁·분쟁 연표 (12/11 독자 데이터, 원작 ERA_WAR 대체)
+# 환승인생 전쟁·분쟁 연표 (12/11 독자 데이터)
 # country,year,level,war
 #  level 2 = 전쟁 (그해 전투 사망 1,000명 이상), 1 = 분쟁 (25~999명)
 #  1946~2025: UCDP/PRIO Armed Conflict Dataset v26.1 (Uppsala Conflict Data Program / PRIO), CC BY 4.0

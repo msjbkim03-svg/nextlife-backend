@@ -278,7 +278,7 @@ public class LifeEvidence {
 		if (r.getEvents() != null) {
 			for (EventLogDTO e : r.getEvents()) {
 				String t = e.getLogText() == null ? "" : e.getLogText();
-				if ((t.contains("은퇴했") || t.contains("정년퇴직") || t.contains("은퇴하기로 했")) && !t.contains("않고") && !t.contains("않기로")) {
+				if ((t.contains("은퇴했") || t.contains("은퇴 생활") || t.contains("정년퇴직") || t.contains("은퇴하기로 했")) && !t.contains("않고") && !t.contains("않기로")) {
 					return e.getAge();
 				}
 			}
@@ -419,7 +419,7 @@ public class LifeEvidence {
 	// 이 사람의 일인 기록 줄인지 (세계 소식 · 또래 생존율 · 고르기 전 질문 줄은 아님)
 	private static boolean isOwnLine(EventLogDTO e) {
 		String t = e.getLogText() == null ? "" : e.getLogText();
-		return !t.isBlank() && !t.startsWith("세계 인구가") && !t.matches("^\\d+세\\. 같은 해 .*") && !t.endsWith("?");
+		return !t.isBlank() && !t.startsWith("세계 인구가") && !t.startsWith("지구에 사는 사람이") && !t.matches("^\\d+세\\. 같은 해 .*") && !t.endsWith("?");
 	}
 
 	// 결혼 이력 (이혼·사별하면 마지막엔 미혼이라 '안 함'으로 나오던 것)

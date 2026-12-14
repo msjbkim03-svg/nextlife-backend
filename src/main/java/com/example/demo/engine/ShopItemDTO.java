@@ -1,6 +1,6 @@
 package com.example.demo.engine;
 
-// C06-3 돈 쓰기·투자 한 줄 (원작 '돈 쓰기 · 투자' 창)
+// C06-3 돈 쓰기·투자 한 줄
 //   kind: BUY 물건 사기 / DO 돈 쓰기(여행·용돈 …) / INVEST 여유 자금 굴리기
 public class ShopItemDTO {
 	private String id;      // 항목 코드 (BUY_CAR, DO_TRIP, INV_STOCK …)

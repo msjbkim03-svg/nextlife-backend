@@ -1,6 +1,6 @@
 package com.example.demo.engine;
 
-// C03 진행 화면 나라 패널 (원작 나라 패널): 그해와 가장 가까운 연대의 나라·권역 통계
+// C03 진행 화면 나라 패널: 그해와 가장 가까운 연대의 나라·권역 통계
 public class CountryInfoDTO {
 	private String countryCode;	// 나라 코드
 	private String nameKo;	// 한글 이름

@@ -64,7 +64,7 @@ public class EventService {
 
 	private static final int AVG_MARRY_AGE = 30; // 평균 결혼 나이 (설계값, 추후 시뮬레이션 결과로 조정)
 
-	// 나라별 인구 10만 명당 수감자 수 (원작 PRISON_RATE, World Prison Brief), 없는 나라는 140
+	// 나라별 인구 10만 명당 수감자 수 (World Prison Brief), 없는 나라는 140
 	private static final Map<String, Integer> PRISON_RATE = Map.of("THA", 400, "TUR", 380, "IRN", 230, "CHN", 120,
 			"KOR", 105, "BGD", 45, "IND", 40, "PAK", 40, "JPN", 35);
 
@@ -99,18 +99,18 @@ public class EventService {
 			Double mig = getStat(stat, "NET_MIGRATION_RATE");
 			if (mig == null)
 				return base; // 통계 없으면 기본 확률
-			double migRate = Math.min(Math.max(1 - mig, 0.5), 2.0); // 바닥 0.5: 유입국도 최소 절반 / 천장 2.0: 원작 이민 비율(1.2%)에 맞춤
+			double migRate = Math.min(Math.max(1 - mig, 0.5), 2.0); // 바닥 0.5: 유입국도 최소 절반 / 천장 2.0: 이민 비율이 1.2% 안팎이 되게
 			return base * migRate;
 		case "DEATH_CAUSE": // 질병: 기본 확률 × 나이대 배율 × 나라 건강 배율
 			Double le = getStat(stat, "LIFE_EXPECTANCY");
 			// 나라 건강 배율 = 75(기준 기대수명) ÷ 기대수명, 0.8~2.0배 제한 / 통계 없으면 1.0
 			double countryRate = (le == null) ? 1.0 : Math.min(Math.max(75 / le, 0.8), 2.0);
 			return base * diseaseAgeRate(age) * countryRate;
-		case "SPOUSE_DEATH": // 사별: 배우자(반대 성별, 같은 나이)의 올해 사망 확률 = 엔진 원작 생명표 (C07)
+		case "SPOUSE_DEATH": // 사별: 배우자(반대 성별, 같은 나이)의 올해 사망 확률 = 엔진 생명표 (C07)
 			String spouseGender = "M".equals(gender) ? "F" : "M";
 			return EngineService.baseDeathProb(countryCode, getStat(stat, "LIFE_EXPECTANCY"),
 					getStat(stat, "INFANT_MORTALITY"), getStat(stat, "U5_MORTALITY"), spouseGender, age);
-		case "CRIME": // 위험한 제안: 기본 확률 × 성별(여성 0.08배) × 나라 수감률 배율 (원작 crime)
+		case "CRIME": // 위험한 제안: 기본 확률 × 성별(여성 0.08배) × 나라 수감률 배율
 			return base * ("F".equals(gender) ? 0.08 : 1) * prisonK(countryCode);
 		case "INDEPEND": // 독립: 기본 확률 × 권역 배율 (결혼 전 부모와 사는 문화가 강할수록 낮음)
 			return base * INDEP_K.getOrDefault(eDAO.selectRegionCode(countryCode), 1.0);
@@ -637,7 +637,7 @@ public class EventService {
 			r.setEffHappiness(r.getEffHappiness() - 7);
 			r.setEffRelation(r.getEffRelation() - 2);
 			return wealth; // 치료비는 성공·실패와 관계없이 나감
-		case "CRIME": // 위험한 제안에서 붙잡힘: 징역 1~4년 (원작 crime)
+		case "CRIME": // 위험한 제안에서 붙잡힘: 징역 1~4년
 			r.setEffHappiness(-15);
 			r.setEffRelation(-10);
 			r.setPrisonYears(1 + (int) (Math.random() * 4));

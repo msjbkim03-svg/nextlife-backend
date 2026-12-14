@@ -41,7 +41,7 @@ public class EngineService {
 	private Random random = new Random();
 
 	// ================= 나라 기본값 · 공식 도우미 =================
-	// 12/11 고도화: 원작 나라 표(COUNTRY_TAB) 대신 공개 통계로 직접 만든 CountryBase (resources/data/country_base.txt)
+	// 12/11 고도화: 공개 통계로 직접 만든 CountryBase (resources/data/country_base.txt)
 	//   권역그룹: hi 고소득국, eap 동아시아·태평양, sa 남아시아, eca 유럽·중앙아시아, mena 중동
 	//   고소득국 기준: 그해 1인당 GDP 13,000달러 이상 (예: 한국은 1990년대부터 hi, 그 전엔 eap)
 	private static final double HI_GDP = 13000;
@@ -140,7 +140,7 @@ public class EngineService {
 	}
 
 	// 직업 소득 = 1인당 GDP × 배율을 나라 형편에 맞춤 (11/20 동현님: 소득이 현실과 동떨어짐)
-	//   ① 불평등이 큰 나라일수록 좋은 일과 나쁜 일의 소득 차가 큼: 배율^(σ/0.57) (원작 로그정규 소득처럼, 한국 σ≈0.57이 기준이라 한국은 그대로)
+	//   ① 불평등이 큰 나라일수록 좋은 일과 나쁜 일의 소득 차가 큼: 배율^(σ/0.57) (소득을 로그정규 분포로 보고, 한국 σ≈0.57이 기준이라 한국은 그대로)
 	//   ② 가난한 나라는 일하는 사람이 인구에 비해 적어, 일하는 사람 1명의 소득이 1인당 GDP보다 큼:
 	//      구매력 1인당 GDP 2만 달러 아래면 최대 ×1.4 (2만 달러 이상은 그대로)
 	//   예) 인도 2018년 철도 기관사 월 72만 → 약 110만 원 (한국 체감, 실제 인도 기관사 월급 4.5만 루피 ≈ 한국 체감 200만 원 쪽으로)
@@ -150,22 +150,22 @@ public class EngineService {
 		return gdp * Math.pow(Math.max(0.01, rate), k) * w;
 	}
 
-	// 그 나라 중위 소득 (원작 incomeAt(나라, 0.5))
+	// 그 나라 중위 소득: 평균(1인당 GDP × 0.9)인 로그정규 분포의 가운데 값 = 평균 × e^(−σ²/2)
 	private double medIncome(String cc, CountryStatDTO stat) {
 		double s = sigmaOf(cc, stat);
 		return gdpOf(stat) * 0.9 * Math.exp(-s * s / 2);
 	}
 
-	// 소득이 그 나라에서 몇 % 위치인지 0~1 (원작 pctOfIncome)
-	// 원작은 소득 자체를 로그정규 분포에서 뽑는데, 우리는 소득 = 1인당 GDP × 직업 소득 배율이라
-	// 배율 1(평균 직업)이 가운데(0.5)가 되도록 1인당 GDP를 중앙에 둠 (시뮬: 원작식 그대로면 평균 위치가 0.77로 쏠림)
+	// 소득이 그 나라에서 몇 % 위치인지 0~1
+	// 우리는 소득 = 1인당 GDP × 직업 소득 배율이라, 배율 1(평균 직업)이 가운데(0.5)가 되도록 1인당 GDP를 중앙에 둠
+	// (중위 소득을 중앙에 두면 평균 직업의 위치가 0.77로 쏠림 - 시뮬 확인)
 	private double incomePct(double income, String cc, CountryStatDTO stat) {
 		double s = sigmaOf(cc, stat);
 		return normCdf(Math.log(Math.max(1, income) / gdpOf(stat)) / s);
 	}
 
-	// 어른의 경제적 위치 0~1 (원작 S.pct)
-	//   일하는 중: 올해 소득 위치 / 은퇴·실직: 일하던 때 소득 위치 그대로 (원작은 은퇴해도 S.pct를 유지)
+	// 어른의 경제적 위치 0~1
+	//   일하는 중: 올해 소득 위치 / 은퇴·실직: 일하던 때 소득 위치 그대로 (은퇴해도 살아온 형편은 그대로라고 봄)
 	//   일한 적 없으면: 아르바이트 소득 위치, 그것도 없으면 가정형편
 	private double lifePct(LifeDTO life, CountryStatDTO stat) {
 		String cc = life.getCurrentCountry();
@@ -181,7 +181,7 @@ public class EngineService {
 		return (life.getWealthClass() - 0.5) / 5;
 	}
 
-	// 사망 판정용 경제적 위치 (원작 mortSt): 부모와 함께 사는 동안은 집안 형편과 내 위치 중 높은 쪽
+	// 사망 판정용 경제적 위치: 부모와 함께 사는 동안은 집안 형편과 내 위치 중 높은 쪽
 	private double mortPct(LifeDTO life, CountryStatDTO stat) {
 		double p = lifePct(life, stat);
 		boolean withParents = life.getCurrentAge() < 30 && !"Y".equals(life.getMarriedYn()) && "Y".equals(life.getParentAlive());
@@ -191,7 +191,7 @@ public class EngineService {
 		return p;
 	}
 
-	// 빚이 무거운지 (원작 debtHeavy): 빚이 1년 벌이(최소 하위 30% 소득)의 25% 이상
+	// 빚이 무거운지: 빚이 1년 벌이(최소 하위 30% 소득)의 25% 이상
 	private boolean debtHeavy(LifeDTO life, CountryStatDTO stat) {
 		if (life.getAssets() >= 0) {
 			return false;
@@ -201,35 +201,37 @@ public class EngineService {
 		return -life.getAssets() >= 0.25 * Math.max(life.getIncome(), low);
 	}
 
-	// 달러 소득 → 구매력(PPP) 소득 (원작 plr: 물가 수준 = 0.11 × √(PPP/1000), 0.22 ~ 1.25)
+	// 달러 소득 → 구매력(PPP) 소득 (12/11 새 식): 구매력 = 달러 ÷ 물가 수준
+	//   물가 수준 = 0.0683 × 달러^0.2113 (0.18 ~ 1.3) - 우리 게임 아시아 47개 나라 2010~2019년 452개 값으로 직접 맞춘 식 (R² 0.68)
+	//   자료: World Bank WDI, PPP 환산율(PA.NUS.PPP) ÷ 시장 환율(PA.NUS.FCRF) vs 1인당 GDP(NY.GDP.PCAP.CD), CC BY 4.0
+	//   예) 1,000달러 0.29 · 1만 달러 0.48 · 3.3만 달러 0.62 (가난한 나라일수록 같은 달러로 더 많이 삼)
 	private double toPpp(double usd) {
-		double p = Math.max(1, usd);
-		for (int i = 0; i < 30; i++) {
-			p = usd / clamp(0.11 * Math.sqrt(p / 1000), 0.22, 1.25);
-		}
-		return p;
+		double u = Math.max(1, usd);
+		return u / clamp(0.0683 * Math.pow(u, 0.2113), 0.18, 1.3);
 	}
 
-	// 저축률 (원작 saveRate, 나라별·세금 보정 제외)
-	// 소득이 높을수록 기본 저축 ↑ (최대 28%), 중위 소득의 0.3배 이하는 저축 못 함,
-	// 중위의 1.6배부터 추가 저축 (최대 +20%), 전체 × 0.8, 최대 50%
+	// 저축률 (12/11 우리 식): 소득이 높을수록 더 많이 남김 (가계 저축은 소득 위쪽에 몰림)
+	//   기본 = 4% + 구매력 소득이 4,000달러의 e배가 될 때마다 +5%p (−5% ~ 26%)
+	//   중위 소득의 0.35배 이하는 못 남기고 1배쯤에서 기본만큼, 중위 1.5배부터 위쪽 추가 (중위 12배에서 +18%p)
+	//   전체 × 0.85, 최대 45%
 	private double saveRate(double income, double med) {
 		double s = income / med;
 		double t = toPpp(income);
-		double o = clamp(0.05 + 0.05 * Math.log(Math.max(500, t) / 4000), -0.05, 0.28);
-		double r = o > 0 ? o * clamp((s - 0.3) / 0.6, 0, 1) : o;
-		double top = 0.2 * clamp(Math.log(Math.max(s, 1e-6) / 1.6) / Math.log(8), 0, 1);
-		return 0.8 * Math.min(0.5, Math.max(r, 0.12 * clamp((s - 1.2) / 2, 0, 1)) + top);
+		double o = clamp(0.04 + 0.05 * Math.log(Math.max(500, t) / 4000), -0.05, 0.26);
+		double r = o > 0 ? o * clamp((s - 0.35) / 0.65, 0, 1) : o;
+		double top = 0.18 * clamp(Math.log(Math.max(s, 1e-6) / 1.5) / Math.log(8), 0, 1);
+		return 0.85 * Math.min(0.45 / 0.85, Math.max(r, 0.1 * clamp((s - 1.2) / 2, 0, 1)) + top);
 	}
 
-	// 원작 fitK: 나이가 들수록 건강 관리 효과가 줄어듦
+	// 나이가 들수록 건강 관리 효과가 줄어듦 (12/11 새 곡선): 45세까지 1, 그 뒤 해마다 1.8%p씩 줄어 85세 0.3
 	private double fitK(int age) {
-		return age < 50 ? 1 : age < 65 ? 0.8 : age < 75 ? 0.6 : age < 85 ? 0.45 : 0.3;
+		return clamp(1 - 0.018 * (age - 45), 0.3, 1);
 	}
 
-	// 아이가 아플 확률 (원작 kidSickP)
+	// 5세 미만 아이가 그해 크게 아플 확률 (12/11 새 식): 5세 미만 사망률(‰)이 높은 나라일수록 자주
+	//   기본 5% + 사망률 220‰ 마다 +100%p (최대 60%)
 	private double kidSickP(double u5) {
-		return clamp(0.06 + u5 / 250, 0.06, 0.55);
+		return clamp(0.05 + u5 / 220, 0.05, 0.6);
 	}
 
 	private double u5Of(CountryStatDTO stat) {
@@ -242,40 +244,42 @@ public class EngineService {
 		return 40;
 	}
 
-	// 타고난 학업 재능 (원작 tal("st")): 인생마다 정해진 값, 평균 0·표준편차 1
+	// 타고난 학업 재능: 인생마다 정해진 값, 평균 0·표준편차 1 (표준정규분포)
 	private double talent(LifeDTO life) {
 		// SplittableRandom: 번호가 이웃한 인생끼리도 재능이 고르게 퍼지게 (java.util.Random은 비슷한 씨앗끼리 첫 값이 닮음)
-		// C13 학업 능력 레벨은 원작의 '타고난 학업 재능'을 올려 주는 방식 (효과 표 Lv2~5 = +0.13/0.25/0.39/0.52 표준편차, 레벨당 또래보다 높을 확률 +5%p)
-		//   → 원작 공식 그대로 지식(또래 위치)이 오르고, 지식을 통해 진학·중퇴·대학원 합격이 좋아짐
+		// C13 학업 능력 레벨은 이 재능을 올려 주는 방식 (효과 표 Lv2~5 = +0.13/0.25/0.39/0.52 표준편차, 레벨당 또래보다 높을 확률 +5%p)
+		//   → 지식(또래 위치)이 오르고, 지식을 통해 진학·중퇴·대학원 합격이 좋아짐
 		return new java.util.SplittableRandom(life.getLifeId() * 1000003L + 17).nextGaussian() + studyEffect(life);
 	}
 
-	// 나이별 재능 반영 비중 (원작 talW)
+	// 나이별 재능 반영 비중 (12/11 새 곡선): 어릴수록 집안·환경 몫이 크고, 자랄수록 재능이 드러남
+	//   2세 0.3에서 해마다 +0.05, 14세부터 0.9
 	private double talW(int age) {
-		return 0.9 * clamp(0.35 + 0.055 * (age - 3), 0.35, 1);
+		return clamp(0.3 + 0.05 * (age - 2), 0.3, 0.9);
 	}
 
-	// 집중별 지식 효과 (원작 KNOW_EFF)
+	// 집중별 지식 효과 (12/11 우리 기준): 공부 1을 기준으로, 배우는 시간이 얼마나 되는지
 	private double knowEff(String focus) {
 		if (focus == null) {
 			return 0;
 		}
 		switch (focus) {
 		case "STUDY": return 1;
-		case "SELF_DEV": return 0.8;
-		case "BRAIN": return 0.6;
-		case "JOB_PREP": return 0.4;
-		case "HOUSE": case "REST": case "PARTTIME": return -0.1;
+		case "SELF_DEV": return 0.75;
+		case "BRAIN": return 0.55;
+		case "JOB_PREP": return 0.35;
+		case "HOUSE": case "PARTTIME": return -0.15;
+		case "REST": return -0.05;
 		default: return 0;
 		}
 	}
 
-	// 또래가 그해 배우는 양 (원작 KNOW_W0)
+	// 또래가 그해 배우는 양 (12/11): 학교 다닐 나이 0.2, 대학 나이 0.22, 그 뒤 0.04
 	private double knowW0(int age) {
-		return age < 6 ? 0 : age < 18 ? 0.2 : age < 25 ? 0.25 : 0.05;
+		return age < 6 ? 0 : age < 18 ? 0.2 : age < 25 ? 0.22 : 0.04;
 	}
 
-	// 모델 생명표 (원작식 lifeTable): 기대수명·영아/5세 미만 사망률에 맞춰 나이별 사망 확률 q를 만듦
+	// 모델 생명표 (곰페르츠형): 기대수명·영아/5세 미만 사망률에 맞춰 나이별 사망 확률 q를 만듦
 	//   12/11부터는 실제 생명표(RealLifeTable)가 없는 나라·연도에서만 씀
 	// 5세 이상은 c + b·e^(f·나이), b는 기대수명이 맞을 때까지 50번 반씩 좁혀 찾음
 	private static final Map<String, double[]> lifeTableCache = new ConcurrentHashMap<>();
@@ -286,7 +290,7 @@ public class EngineService {
 		return lifeTableOf(cc, le, im, u5Of(stat), gender);
 	}
 
-	// 다른 기능에서도 쓰는 "그 나라·시대·성별·나이의 기본 사망 확률" (원작 생명표, 건강·형편 배율 없이)
+	// 다른 기능에서도 쓰는 "그 나라·시대·성별·나이의 기본 사망 확률" (생명표, 건강·형편 배율 없이)
 	// 예: 윤아님 사별 이벤트 = 배우자(반대 성별, 같은 나이)의 올해 사망 확률
 	//   le 기대수명, im 영아사망률(‰), u5 5세 미만 사망률(‰, 없으면 영아사망률×1.35)
 	public static double baseDeathProb(String cc, Double le, Double im, Double u5, String gender, int age) {
@@ -359,7 +363,7 @@ public class EngineService {
 		return q;
 	}
 
-	// 아이(0~14세)의 기준 건강 (원작 kidHlRef)
+	// 아이(0~14세)의 기준 건강: 그 나라 아이가 보통 지나는 건강 흐름 (기대 건강 쪽으로 해마다 25%, 5세 전엔 아플 위험만큼 깎임)
 	private double kidHlRef(double u5, int age) {
 		double n = clamp(78 - u5 / 12, 40, 95);
 		double[] a = new double[15];
@@ -370,18 +374,16 @@ public class EngineService {
 		return a[(int) clamp(age, 0, 14)];
 	}
 
-	private static final double WEALTH_MORT_K = 1.0; // 원작 500명 다시 돌려 보니 형편별 수명 차가 거의 없음 (상위 20% 76.3 · 하위 20% 76.5세) → 원작 그대로 1.0
+	private static final double WEALTH_MORT_K = 1.0; // 어른도 아이와 같은 기울기
 
-	// 권역별 형편에 따른 사망 차이 (원작 MORT_G)
+	// 형편에 따른 사망 차이 (12/11 새 값): 형편 한 칸마다 사망 위험 e^0.17 ≈ 1.19배
+	//   → 가장 어려운 1분위가 가장 넉넉한 5분위보다 약 2배 (소득 5분위 사망 위험비 ≈ 2, 국내외 코호트 연구들의 흔한 크기)
+	//   의료·안전망이 약한 남아시아는 조금 더 가파르게 (0.21)
 	private double mortG(String g) {
-		switch (g) {
-		case "ssa": case "sa": return 0.25;
-		case "mena": case "hi": return 0.15;
-		default: return 0.2;
-		}
+		return "sa".equals(g) || "ssa".equals(g) ? 0.21 : 0.17;
 	}
 
-	// 어른 사망 보정 (원작 STAND_K: [남, 여])
+	// 모델 생명표용 남녀 보정 [남, 여] - 12/11부터 실제 생명표(남녀 따로)가 없는 나라·연도에서만 씀
 	private double standK(String g, String gender) {
 		double[] k;
 		switch (g) {
@@ -464,7 +466,7 @@ public class EngineService {
 		}
 		String isUrban = random.nextDouble() * 100 < urbanRate ? "Y" : "N";
 
-		// ⑤ 능력치 시작값 (원작 기준)
+		// ⑤ 능력치 시작값
 		//    건강 = 78 + (가정형편-3)×3 - 5세 미만 사망률(‰)÷12 + 랜덤 -6~6 (40~95)
 		//    행복 = 60 + 랜덤 -8~8, 지식 = 50 (또래 가운데 가운데), 관계 = 55 + 랜덤 -6~6
 		double u5 = u5Of(country);
@@ -575,9 +577,10 @@ public class EngineService {
 
 	// ================= C03 진행 화면: 한국 체감 돈·살림 내역·가족과 삶·같은 1초에 태어난 사람들 =================
 
-	// 달러 → '한국 체감' 원 (원작 KRW): 구매력(PPP) 달러 × 850원
+	// 달러 → '한국 체감' 원: 구매력(PPP) 달러 × 720원
+	//   720 = 한국 2019년(1인당 GDP 33,830달러)에서 1달러가 그해 평균 환율 1,166원이 되도록 맞춘 값 (1,166 × 물가 수준 0.617)
 	//   그 나라 물가 수준은 1인당 GDP로 계산 (toPpp(GDP) ÷ GDP) → 같은 달러라도 물가 싼 나라에선 더 큰돈
-	private static final double KRW = 850;
+	private static final double KRW = 720;
 
 	// C18 결과 화면: 세상을 떠난 해 · 사는 나라 기준 '한국 체감 원' 배율 (진행 화면과 같은 계산)
 	public double krwPerUsdOf(String countryCode, int birthYear, int age) {
@@ -594,7 +597,7 @@ public class EngineService {
 		return toPpp(gdp) / gdp * KRW;
 	}
 
-	// 원작 wonStr: 1억 이상 "1.2억 원", 1만 이상 "34만 원", 그 아래 "8,000원"
+	// 금액 글자: 1억 이상 "1.2억 원", 1만 이상 "34만 원", 그 아래 "8,000원"
 	static String wonStr(double won) {
 		double v = Math.abs(won);
 		if (v >= 1e8) {
@@ -673,7 +676,7 @@ public class EngineService {
 		return "그 밖의 지출";
 	}
 
-	// 소득 위치: 등록된 나라 전체에서 (그 연대 출생아 수로 가중, 원작 worldPct를 아시아 판으로)
+	// 소득 위치: 등록된 나라 전체에서 (그 연대 출생아 수로 가중)
 	private final Map<Integer, List<CountryStatDTO>> birthListCache = new ConcurrentHashMap<>();
 
 	private List<CountryStatDTO> birthList(int decade) {
@@ -721,7 +724,7 @@ public class EngineService {
 		} catch (RuntimeException e) {
 			// 퀘스트 표가 없어도 진행은 되게
 		}
-		// 태어난 해 기대수명 (원작 e0): 화면의 '1년 ≈ n초'·인생 지도 기대수명 칸에 씀
+		// 태어난 해 기대수명: 화면의 '1년 ≈ n초'·인생 지도 기대수명 칸에 씀
 		//   DB에서 다시 읽은 인생(1년 진행·이어하기)에는 이 값이 없어서 태어난 나라·연대 통계에서 채움
 		if (life.getLifeExpectancy() == null) {
 			for (CountryStatDTO c : birthList(life.getBirthYear() / 10 * 10)) {
@@ -738,7 +741,7 @@ public class EngineService {
 		life.setCohortLe(RealLifeTable.cohortLe(life.getBirthCountry(), life.getGender(), life.getBirthYear()));
 		fillQuestLive(life);
 		double med = medIncome(life.getCurrentCountry(), stat);
-		// 배우자 소득: 배우자 직업 소득 배율 × 1인당 GDP (원작처럼 직업에 맞춤, 예전엔 누구나 중위 소득)
+		// 배우자 소득: 배우자 직업 소득 배율 × 1인당 GDP (직업에 맞춤, 예전엔 누구나 중위 소득)
 		//   집안일·육아를 맡았거나 배우자가 은퇴 나이면 없음
 		Long spInc = null;
 		if ("Y".equals(life.getMarriedYn())) {
@@ -795,7 +798,7 @@ public class EngineService {
 		return list.get(r.nextInt(list.size()));
 	}
 
-	// 성을 물려받는 나라 (원작처럼 아버지와 성이 같게)
+	// 성을 물려받는 나라 (아버지와 성이 같게)
 	private static final java.util.Set<String> SURNAME_CC = java.util.Set.of("KOR", "PRK", "CHN", "TWN", "HKG", "MAC", "VNM", "JPN", "SGP");
 
 	// [성, 이름] 나누기: 띄어 쓴 이름은 첫 낱말, 붙여 쓴 한·중 이름은 첫 글자
@@ -853,7 +856,7 @@ public class EngineService {
 		return k * (0.85 + new java.util.SplittableRandom(life.getLifeId() * 31L + 7 + f.spouseK * 13L).nextDouble() * 0.3);
 	}
 
-	// 결혼한 해에 결혼 상대 소개 한 줄 (원작: 상대의 나이·직업·소득) - 한 인생에 한 번
+	// 결혼한 해에 결혼 상대 소개 한 줄 (상대의 나이·직업·소득) - 한 인생에 한 번
 	private void spouseNote(LifeDTO life, int age) {
 		if (!"Y".equals(life.getMarriedYn()) || !"PLAYING".equals(life.getStatus())) {
 			return;
@@ -949,7 +952,7 @@ public class EngineService {
 		f.father = dad;
 		f.mother = mom;
 
-		// 나이: 원작 500명 평균 어머니 27.8세 (옛날일수록 조금 어리게), 아버지는 2~6세 위
+		// 나이: 어머니 평균 27.8세 (UN WPP 아시아 평균 출산 나이 27~29세 쪽, 옛날일수록 조금 어리게), 아버지는 2~6세 위
 		double mAvg = 25.5 + (by - 1940) * 0.04;
 		f.motherAt = (int) Math.round(clamp(mAvg + r.nextGaussian() * 5, 16, 44));
 		f.fatherAt = f.motherAt + 2 + r.nextInt(5);
@@ -998,7 +1001,7 @@ public class EngineService {
 			f.siblingSex[i] = r.nextDouble() < 0.51 ? "M" : "F";
 		}
 
-		// 배우자: 남자는 2~4살 아래, 여자는 2~4살 위인 사람과 (원작 평균)
+		// 배우자: 남자는 2~4살 아래, 여자는 2~4살 위인 사람과 (아시아 부부 평균 나이 차 2~4살)
 		String sg = "M".equals(life.getGender()) ? "F" : "M";
 		f.spouseGap = ("M".equals(life.getGender()) ? -1 : 1) * (1 + r.nextInt(4));
 		// 태어난 나라 이름으로 (사는 나라로 하면 이민 뒤 서버를 다시 켤 때마다 배우자 이름이 바뀌었음)
@@ -1038,7 +1041,7 @@ public class EngineService {
 		FamSeed f = famSeed(life, stat);
 		int age = life.getCurrentAge();
 		List<FamilyMemberDTO> out = new ArrayList<>();
-		// 사이(원작 bondWord)는 사람마다 조금씩 다르게: 인생 번호 + 역할로 늘 같은 흔들림
+		// 사이는 사람마다 조금씩 다르게: 인생 번호 + 역할로 늘 같은 흔들림
 		java.util.SplittableRandom br = new java.util.SplittableRandom(life.getLifeId() * 31337L + 17);
 
 		// 부모: 떠나신 분은 OWNS 의 PAR-M-내나이 / PAR-F-내나이 (11/23 윤아님과 합의, parentYear · PARENT_DEATH_*)
@@ -1054,7 +1057,7 @@ public class EngineService {
 		out.add(parentRow("어머니", f.mother, f.motherAt, momDie, f.motherJob, momGone, age).with(null, momGone ? null : bondWord(life, momB, 8)));
 		out.add(parentRow("아버지", f.father, f.fatherAt, dadDie, f.fatherJob, dadGone, age).with(null, dadGone ? null : bondWord(life, dadB, 0)));
 
-		// 형제자매: 손위는 늘, 손아래는 태어난 뒤부터 / 24세가 넘으면 집을 떠남 (원작 sibsLeft)
+		// 형제자매: 손위는 늘, 손아래는 태어난 뒤부터 / 24세가 넘으면 집을 떠남
 		//   같은 호칭이 여럿이면 나이 많은 순으로 큰누나 · 둘째 누나 · 셋째 누나 (11/23 동현님: '누나 누나 누나'가 어색함)
 		List<Object[]> sibs = new ArrayList<>(); // {호칭, 나이}
 		int left = 0;
@@ -1088,20 +1091,20 @@ public class EngineService {
 		}
 		out.add(new FamilyMemberDTO("형제자매", null, null, null, true).with(sibText, sib.isEmpty() ? null : bondWord(life, br.nextDouble(), 0)));
 
-		// 배우자: 이름 · 성별 · 나이 · 사이, 아랫줄 직업 (원작처럼 없으면 줄을 안 띄움)
+		// 배우자: 이름 · 성별 · 나이 · 사이, 아랫줄 직업 (없으면 줄을 안 띄움)
 		double spB = br.nextDouble();
 		if ("Y".equals(life.getMarriedYn())) {
 			int sa = Math.max(16, age + f.spouseGap);
 			String job = sa >= retireAge(life, stat) ? "은퇴 · 전 " + f.spouseJob : f.spouseJob;
 			if (life.getSpouseIncome() != null && life.getSpouseIncome() > 0) {
-				job = job + " · 월 " + won(life, life.getSpouseIncome() / 12.0); // 원작처럼 배우자 소득도
+				job = job + " · 월 " + won(life, life.getSpouseIncome() / 12.0); // 배우자 소득도
 			}
 			String sex = "M".equals(life.getGender()) ? "여성" : "남성";
 			out.add(new FamilyMemberDTO("배우자", f.spouse, sa, job, true).with(sex, bondWord(life, spB, 10)));
 		}
 
 		// 자녀: 한 명씩 아들·딸, 이름(성 쓰는 나라는 아버지 성), 나이 (태어난 해는 CHILD 이벤트 기록에서)
-		//   학생이면 학교, 어른이 되면 결혼·아이 수 (원작 kidLine) → 아이들의 아이는 '손주' 줄로 모음
+		//   학생이면 학교, 어른이 되면 결혼·아이 수 → 아이들의 아이는 '손주' 줄로 모음
 		List<Integer> grand = new ArrayList<>();
 		if (life.getChildCount() > 0) {
 			List<Integer> births = engineDao.selectChildBirthAges(life.getLifeId());
@@ -1161,7 +1164,7 @@ public class EngineService {
 			}
 		}
 
-		// 친구 (12세부터, 원작 frNames): 관계가 좋을수록 많고, 70세가 넘으면 하나둘 먼저 떠남
+		// 친구 (12세부터): 관계가 좋을수록 많고, 70세가 넘으면 하나둘 먼저 떠남
 		if (age >= 12) {
 			java.util.SplittableRandom fr = new java.util.SplittableRandom(life.getLifeId() * 4421L + 29);
 			int n = (int) Math.round(clamp(0.6 + life.getRelation() / 28.0 + fr.nextGaussian() * 0.5, 0, 4));
@@ -1192,9 +1195,9 @@ public class EngineService {
 			if (n > 0) {
 				String text;
 				if (alive.isEmpty()) {
-					text = "오랜 친구들이 모두 곁을 떠났습니다";
+					text = "함께 늙어 가던 친구들이 하나둘 먼저 떠났어요";
 				} else if (gone > 0) {
-					text = (alive.size() == 1 ? "곁에 남은 오랜 친구 한 명" : "곁에 남은 오랜 친구 " + alive.size() + "명") + " · " + String.join(", ", alive);
+					text = (alive.size() == 1 ? "아직 연락이 닿는 옛 친구 한 명" : "아직 연락이 닿는 옛 친구 " + alive.size() + "명") + " · " + String.join(", ", alive);
 				} else {
 					text = String.join(", ", alive);
 				}
@@ -1203,7 +1206,7 @@ public class EngineService {
 			}
 		}
 
-		// 손주 (원작: n명 · 나이들)
+		// 손주 (n명 · 나이들)
 		if (!grand.isEmpty()) {
 			grand.sort(null);
 			String ages = grand.size() <= 6
@@ -1214,7 +1217,7 @@ public class EngineService {
 		return out;
 	}
 
-	// 나와의 사이 (원작 bondWord): 내 관계 능력치 + 사람마다 흔들림(0~1 → ±18) + 역할 덤
+	// 나와의 사이: 내 관계 능력치 + 사람마다 흔들림(0~1 → ±18) + 역할 덤
 	//   6세 전에는 비움
 	private static String bondWord(LifeDTO life, double jitter, double plus) {
 		if (life.getCurrentAge() < 6) {
@@ -1254,12 +1257,12 @@ public class EngineService {
 			return new FamilyMemberDTO(role, name, d, d + "세에 세상을 떠남", false);
 		}
 		int pa = at + myAge;
-		// 65세가 넘으면 은퇴 (원작: 은퇴 · 전 직업), 가사·육아는 그대로
+		// 65세가 넘으면 은퇴 (은퇴 · 전 직업), 가사·육아는 그대로
 		String j = pa >= 65 && job != null && !job.startsWith("가사") ? "은퇴 · 전 " + job : job;
 		return new FamilyMemberDTO(role, name, pa, j, true);
 	}
 
-	// ---------- 같은 1초에 태어난 사람들 (원작 makeCompanions 4명) ----------
+	// ---------- 같은 1초에 태어난 사람들 (4명) ----------
 	private static final class PeerSeed {
 		String name, cc, countryName, gender, cause;
 		int dieAge;        // 이 나이를 못 넘김
@@ -1561,7 +1564,7 @@ public class EngineService {
 		return engineDao.selectYearLogs(lifeId);
 	}
 
-	// C03 나라 패널 (원작 나라 패널): 그해 사는 나라, view가 born이면 태어난 나라, era가 born이면 출생 시대(태어난 해 연대)
+	// C03 나라 패널: 그해 사는 나라, view가 born이면 태어난 나라, era가 born이면 출생 시대(태어난 해 연대)
 	//   통계는 그해와 가장 가까운 연대 값 (나라·연대마다 한 번 읽으면 서버 메모리에 보관)
 	private final Map<String, CountryInfoDTO> countryInfoCache = new ConcurrentHashMap<>();
 
@@ -1612,7 +1615,7 @@ public class EngineService {
 		return loadMyLife(lifeId, memberId, guestToken) != null;
 	}
 
-	// ================= C22 엔딩 크레딧 (원작 주마등 필름) =================
+	// ================= C22 엔딩 크레딧 (주마등 필름) =================
 	// 끝난 인생 하나의 필름 재료 (없으면 null, 아직 안 끝났으면 빈 Map)
 	//   끝난 인생(ENDED)은 공유 링크·추모관에서도 누구나 볼 수 있게 공개 (주인 식별값 memberId·guestToken은 비워서 응답, 11/27 동현님)
 	//   life:     세상을 떠난 해의 모습 (가족과 삶 · 가진 것 · 사는 나라 …, 진행 화면과 같은 fillRegion)
@@ -1808,13 +1811,13 @@ public class EngineService {
 		eventStep(life);
 		// ⑤-0 부모님 별세: 정해 둔 수명대로 그해 떠나실 분 (11/23 윤아님과 합의)
 		parentYear(life, stat);
-		// ⑤-1 전쟁 (12/11 WarTable 연표): 그 나라·그해 전쟁이면 확률 없이 반드시 시작·끝 소식 / 결혼 상대 소개 (원작처럼 직업·소득)
+		// ⑤-1 전쟁 (12/11 WarTable 연표): 그 나라·그해 전쟁이면 확률 없이 반드시 시작·끝 소식 / 결혼 상대 소개 (직업·소득)
 		warYear(life);
 		spouseNote(life, life.getCurrentAge());
 		// ⑤-1-2 집안 형편 변동: 부모님 일이 기울거나 잘 풀림 (11/20)
 		familyFortune(life);
 		// ⑤-1-3 만난 사람 소개 (새로운 만남마다 새 사람) · 수저별 부모님 도움 (11/23)
-		// ⑤-0-2 수감 (윤아님 '위험한 제안' PRISON, 11/23): 안에서 보내는 한 해 (원작: 건강 −3 · 행복 −6 · 관계 −4)
+		// ⑤-0-2 수감 (윤아님 '위험한 제안' PRISON, 11/23): 안에서 보내는 한 해 (건강 −2.5 · 행복 −5 · 관계 −4.5)
 		boolean jailed = inPrison(life);
 		if (jailed) {
 			prisonYear(life);
@@ -1825,19 +1828,19 @@ public class EngineService {
 
 		// ⑤-2 돈 쓰기·투자 (C06-3): 모은 돈 굴리기 + 가진 물건 유지비
 		investStep(life, stat);
-		// ⑤-3 스마트폰이 흔해진 해부터 장만 (원작 phoneYear)
+		// ⑤-3 스마트폰이 흔해진 해부터 장만
 		if (!jailed) {
 			phoneYear(life, stat);
 		}
-		// ⑤-4 반려동물 돌봄·떠나보냄 (원작 petYear)
+		// ⑤-4 반려동물 돌봄·떠나보냄
 		petYear(life, stat);
-		// ⑤-5 병역 복무·전역 (원작 service)
+		// ⑤-5 병역 복무·전역
 		svcYear(life);
-		// ⑤-6 취미 (원작 hobby): 해마다 작은 효과와 비용
+		// ⑤-6 취미: 해마다 작은 효과와 비용
 		if (!jailed) {
 			hobbyYear(life, stat);
 		}
-		// ⑤-7 습관·돈 약속 (원작 담배·술·도박·복권·빌려준 돈·보증, 11/23)
+		// ⑤-7 습관·돈 약속 (담배·술·도박·복권·빌려준 돈·보증, 11/23)
 		if (!jailed) {
 			habitYear(life, stat);
 		}
@@ -1890,7 +1893,7 @@ public class EngineService {
 				life.setDeathCause(deathCause(life));
 			}
 			finalResult(life);
-			// 재산이 어떻게 나뉘었는지 (원작 상속): 화면에선 사망 줄 뒤에 (eventType INHERIT)
+			// 재산이 어떻게 나뉘었는지: 화면에선 사망 줄 뒤에 (eventType INHERIT)
 			String inh = inheritText(life);
 			if (inh != null) { // 남길 것도 갚을 빚도 없는 아이는 상속 줄 없음
 				saveEventLog(life, life.getCurrentAge(), null, null, inh);
@@ -1922,7 +1925,7 @@ public class EngineService {
 		String jobIdBefore = life.getJobId();
 		jobStep(life, stat);
 
-		// ⑦ 인생 기록 보강 (C03): 원작처럼 해마다 기록이 있게
+		// ⑦ 인생 기록 보강 (C03): 해마다 기록이 있게
 		//    입학·진학·졸업·중퇴·은퇴 + 그해 처지에 맞는 일상 1~3줄(EngineStory) + 몇 살 고비마다 같은 해 태어난 또래 생존율
 		int lived = life.getCurrentAge() - 1; // 방금 지나간 해 (이벤트와 같은 나이로 기록)
 		List<EventResultDTO> yearEvents = life.getEvents() == null ? new ArrayList<>() : new ArrayList<>(life.getEvents());
@@ -2048,18 +2051,18 @@ public class EngineService {
 	// 시작 소식 (코드|나라 가 있으면 그것, 없으면 코드, 그것도 없으면 '○○이 일어났다')
 	private static final Map<String, String> WAR_START = Map.ofEntries(
 			Map.entry("cjw", "7월, 베이징 근처 루거우차오의 충돌이 일본과의 전면 전쟁으로 번졌다. 중일전쟁이 시작되었다."),
-			Map.entry("cjw|JPN", "중국과의 전쟁이 시작되었다. 마을마다 출정하는 군인을 깃발을 흔들며 배웅했다."),
+			Map.entry("cjw|JPN", "중국 대륙에서 전쟁이 벌어졌다. 동네 청년들이 군복을 입고 역으로 떠났고, 사람들은 줄지어 그들을 보냈다."),
 			Map.entry("ww2", "일본군이 쳐들어와 이곳을 점령했다. 제2차 세계대전의 전쟁터가 되었다."),
-			Map.entry("ww2|JPN", "12월 8일, 일본이 미국·영국과 전쟁을 시작했다는 라디오 방송이 흘러나왔다. 태평양 전쟁이 시작되었다."),
+			Map.entry("ww2|JPN", "12월 8일, 일본이 미국과 영국을 상대로 전쟁에 나섰다는 소식이 라디오로 전해졌다. 태평양 전쟁의 시작이었다."),
 			Map.entry("ww2|IDN", "일본군이 쳐들어와 네덜란드군이 항복했다. 제2차 세계대전의 전쟁터가 되었다."),
 			Map.entry("idrev", "돌아온 네덜란드군과 싸움이 시작되었다. 인도네시아 독립전쟁이 일어났다."),
 			Map.entry("kw", "6월 25일 새벽, 북한군이 38선을 넘어 쳐내려왔다. 한국전쟁이 시작되어 피란 짐을 진 사람들로 길이 메워졌다."),
-			Map.entry("kw|PRK", "6월 25일 새벽, 인민군이 38선을 넘어 남쪽으로 내려가며 한국전쟁이 시작되었다. 머지않아 폭격이 온 나라를 덮쳤다."),
-			Map.entry("bdw", "독립을 외치던 동파키스탄에서 군대의 학살이 시작되었다. 방글라데시 해방전쟁이 일어났다."),
-			Map.entry("bdw|PAK", "독립을 요구하는 동파키스탄에 군대가 보내졌다. 방글라데시 해방전쟁이 일어났다."),
+			Map.entry("kw|PRK", "6월 25일 새벽, 인민군이 38선 남쪽으로 진격하며 한국전쟁이 터졌다. 얼마 지나지 않아 공습이 북녘 곳곳을 휩쓸었다."),
+			Map.entry("bdw", "분리 독립을 요구하던 동파키스탄에 군대가 들이닥쳐 많은 사람이 목숨을 잃었다. 방글라데시 해방전쟁이 시작되었다."),
+			Map.entry("bdw|PAK", "정부가 독립을 외치는 동파키스탄으로 병력을 보냈다. 방글라데시 해방전쟁이 시작되었다."),
 			Map.entry("syw", "시위가 내전으로 번졌다. 시리아 내전이 시작되어 도시마다 폭격 소리가 들렸다."),
 			Map.entry("gulf", "미국이 이끄는 다국적군이 이라크군을 몰아내려 공습을 시작했다. 걸프 전쟁이 일어났다."),
-			Map.entry("gulf|KWT", "이라크군이 국경을 넘어 쿠웨이트를 점령했다. 걸프 전쟁이 시작되었다."),
+			Map.entry("gulf|KWT", "이라크 군대가 밀고 들어와 하룻밤 사이에 나라가 점령당했다. 걸프 전쟁의 시작이었다."),
 			Map.entry("iqw", "미국이 이끄는 연합군이 이라크를 침공했다. 이라크 전쟁이 시작되었다."),
 			Map.entry("isw", "IS가 모술을 비롯한 여러 도시를 점령했다. IS와의 전쟁이 시작되었다."),
 			Map.entry("iiw", "이라크와 이란 사이에 전쟁이 일어났다. 이란-이라크 전쟁이 시작되었다."),
@@ -2067,14 +2070,14 @@ public class EngineService {
 
 	private static final Map<String, String> WAR_END = Map.ofEntries(
 			Map.entry("ww2", "일본이 항복하고 제2차 세계대전이 끝났다."),
-			Map.entry("ww2|JPN", "8월 15일 정오, 라디오에서 전쟁이 끝났다는 천황의 방송이 흘러나왔다."),
-			Map.entry("cjw", "8월, 일본이 항복했다는 소식에 폭죽이 터졌다. 중일전쟁이 끝났다."),
+			Map.entry("ww2|JPN", "8월 15일 정오, 항복을 알리는 천황의 목소리가 라디오에서 나왔다. 길고 긴 전쟁이 끝났다."),
+			Map.entry("cjw", "8월, 일본이 손을 들었다는 소식이 퍼지자 거리마다 환호성이 울렸다. 중일전쟁이 막을 내렸다."),
 			Map.entry("cncw", "국공 내전이 끝났다."),
-			Map.entry("idrev", "네덜란드가 인도네시아의 독립을 인정했다. 독립전쟁이 끝났다."),
-			Map.entry("kw", "정전 협정이 맺어져 총성이 멎었다. 나라는 휴전선을 사이에 두고 둘로 나뉘었다."),
+			Map.entry("idrev", "네덜란드가 마침내 인도네시아를 독립국으로 인정했다. 몇 해에 걸친 싸움이 끝났다."),
+			Map.entry("kw", "정전 협정에 서명이 오가며 포성이 그쳤다. 그러나 나라는 군사분계선을 경계로 갈라진 채 남았다."),
 			Map.entry("vnw", "사이공이 함락되고 베트남 전쟁이 끝났다."),
 			Map.entry("vnw|VNM", "사이공이 함락되고 베트남 전쟁이 끝났다. 나라는 하나가 되었다."),
-			Map.entry("bdw|PAK", "동파키스탄이 방글라데시로 독립하며 전쟁이 끝났다."));
+			Map.entry("bdw|PAK", "동파키스탄이 떨어져 나가 방글라데시가 되면서 전쟁이 끝났다."));
 
 	private static final java.util.Set<String> WAR_END_SAD = java.util.Set.of("ww2|JPN", "bdw|PAK", "cyw", "nkw2|ARM");
 	private static final java.util.Set<String> WAR_JOIN = java.util.Set.of("cjw|JPN"); // 이어서 더 큰 전쟁이 된 쪽은 끝 소식 없음
@@ -2258,22 +2261,22 @@ public class EngineService {
 		} else if (wasIn && "GRADUATED".equals(school)) {
 			notes.add(schoolObj(edu) + " 졸업했다.");
 		} else if (wasIn && "DROPPED".equals(school) && !PRISON_DROP.equals(life.getDropReason())) {
-			// 원작 outWhy · dropOwn: 그만둔 까닭과 그 뒤 (예전엔 '고등학교를 그만두었다'만 덩그러니 나왔음)
+			// 그만둔 까닭과 그 뒤 (예전엔 '고등학교를 그만두었다'만 덩그러니 나왔음)
 			boolean poorDrop = life.getDropReason() != null && life.getDropReason().contains("형편");
-			notes.add(poorDrop ? "집안 형편이 어려워져 " + schoolObj(edu) + " 그만두었다. 일을 해서 살림을 보태야 했다."
-					: "공부에 흥미를 잃고 " + schoolObj(edu) + " 그만두었다. 교실보다 바깥이 더 궁금했다.");
+			notes.add(poorDrop ? "집 사정이 나빠져 " + schoolObj(edu) + " 그만두었다. 일을 해서 살림을 보태야 했다."
+					: "공부가 손에 잡히지 않아 " + schoolObj(edu) + " 그만두었다. 교실보다 바깥이 더 궁금했다.");
 		}
 
 		if ("PRISON".equals(jobBefore) && !inPrison(life)) {
 			int[] pr = prisonSpan(life);
-			notes.add((pr == null ? "" : pr[1] + "년 만에 ") + "교도소에서 나왔다. 세상은 그사이 많이 바뀌어 있었다."
+			notes.add((pr == null ? "" : pr[1] + "년 만에 ") + "형기를 마치고 교도소 문을 나섰다. 익숙하던 거리가 낯설게 보였다."
 					+ " 전과가 있어 일자리를 구하기가 쉽지 않을 것 같았다.");
 		}
 		if ("EMPLOYED".equals(jobBefore) && "RETIRED".equals(life.getJobStatus())) {
 			JobDTO job = jobIdBefore == null ? null : engineDao.selectJob(jobIdBefore);
-			notes.add((job == null ? "일을 그만두고 은퇴했다." : job.getJobName() + " 일을 마치고 은퇴했다.") + pensionText(life));
+			notes.add((job == null ? "일터를 떠나 은퇴 생활을 시작했다." : job.getJobName() + " 일을 끝으로 은퇴 생활을 시작했다.") + pensionText(life));
 		} else if (!"RETIRED".equals(jobBefore) && "RETIRED".equals(life.getJobStatus())) {
-			notes.add("은퇴할 나이가 되었다." + pensionText(life)); // 일이 없던 사람도 정년 나이에 연금 판정 (jobStep 1-0)
+			notes.add("정년에 이르렀다." + pensionText(life)); // 일이 없던 사람도 정년 나이에 연금 판정 (jobStep 1-0)
 		}
 		return notes;
 	}
@@ -2492,26 +2495,27 @@ public class EngineService {
 		return life;
 	}
 
-	// ================= C06-3 돈 쓰기·투자 (원작 '돈 쓰기 · 투자') =================
-	// 원작 구조를 따라 우리 엔진 값으로 새로 만듦: 여유 자금 굴리기(8가지) + 물건 사기 + 돈 쓰기(여행·용돈 …)
+	// ================= C06-3 돈 쓰기·투자 =================
+	// 우리 엔진 값으로 만듦: 여유 자금 굴리기(8가지) + 물건 사기 + 돈 쓰기(여행·용돈 …)
 	//   - 투자 방식은 LIFE.INVEST_TYPE, 가진 물건은 LIFE.OWNS(쉼표 목록)에 저장
 	//   - 해마다 investStep: 순자산이 0보다 많으면 그 방식의 수익률(평균 + 출렁임)만큼 불거나 줄어듦
-	//   - 원작 장기 실질 수익률: 예금 1~1.5%, 채권 2%, 반반 3.5%, 주식 5%(±17%), 부동산 3.5%, 종목 사고팔기는 대부분 지수보다 못함
+	//   - 장기 실질 수익률 (물가 뺀 값, 세계 장기 자료의 흔한 크기 - 예: Credit Suisse·UBS Global Investment Returns Yearbook):
+	//     예금 1~1.5%, 채권 2%, 반반 3.5%, 주식 5%(±17%), 부동산 3.5%, 종목 사고팔기는 대부분 지수보다 못함 (SPIVA 보고서)
 	//   - 돈 쓰기는 한 해 한 번씩 (서버 메모리에 그 나이 기록, 재시작하면 다시 할 수 있음)
 
 	private static final String[] INV_IDS = { "CASH", "DEPOSIT", "BOND", "MIX", "STOCK", "WORLD", "PROPERTY", "TRADE" };
 	private static final Map<String, String> INV_NAME = Map.of(
-			"CASH", "집에 둔 현금", "DEPOSIT", "예금", "BOND", "채권", "MIX", "주식·채권 반반 펀드",
-			"STOCK", "주식 (지수)", "WORLD", "해외 지수 (세계 주식)", "PROPERTY", "부동산 펀드", "TRADE", "종목 골라 사고팔기");
+			"CASH", "집에 둔 현금", "DEPOSIT", "예금", "BOND", "채권", "MIX", "주식과 채권을 섞은 펀드",
+			"STOCK", "주식 (지수)", "WORLD", "세계 주식 지수 펀드", "PROPERTY", "부동산 펀드", "TRADE", "직접 고른 종목 매매");
 	private static final Map<String, String> INV_DESC = Map.of(
 			"CASH", "이자 없음",
 			"DEPOSIT", "물가 빼고 연 1~1.5%, 거의 안 출렁여요",
-			"BOND", "평균 2% 안팎, 출렁임 작음",
+			"BOND", "해마다 2% 남짓, 오르내림 적음",
 			"MIX", "평균 3.5%, 출렁임 중간",
 			"STOCK", "평균 5%, 해마다 ±17% 출렁여요",
 			"WORLD", "평균 5%, 수수료가 조금 더 들고 환율 따라서도 출렁여요",
 			"PROPERTY", "평균 3.5%, 출렁임 중간",
-			"TRADE", "자주 사고팔면 수수료·세금 때문에 대부분 지수보다 덜 벌어요. 크게 버는 사람도 드물게 있어요");
+			"TRADE", "잦은 매매는 수수료와 세금이 쌓여 보통 지수 펀드보다 수익이 낮아요. 가끔 크게 버는 사람도 있긴 해요");
 
 	// 물건: 코드, 이름, 값(구매력 달러), 살 수 있는 나이, 나온 해, 행복
 	private static final Object[][] ITEMS = {
@@ -2546,7 +2550,7 @@ public class EngineService {
 			return null;
 		}
 		if (!bankOK(life)) {
-			return "은행 계좌가 없어 모은 돈은 집에 현금으로 두고 있어요";
+			return "통장이 없어 저축은 집 안 어딘가에 현금으로 숨겨 두었어요";
 		}
 		if ("DEPOSIT".equals(id)) {
 			return null;
@@ -2569,7 +2573,7 @@ public class EngineService {
 		return bankOK(life) ? "DEPOSIT" : "CASH";
 	}
 
-	// 한 해 수익률 (원작처럼 평균 + 정규분포 출렁임)
+	// 한 해 수익률 (평균 + 정규분포 출렁임)
 	private double investReturn(String t) {
 		double z = random.nextGaussian();
 		switch (t) {
@@ -2659,16 +2663,16 @@ public class EngineService {
 		book(life, "DEPOSIT".equals(t) ? "예금 이자" : INV_NAME.get(t) + (gain >= 0 ? " 수익" : " 손실"), gain);
 		String note = null;
 		int pct = (int) Math.round(Math.abs(r) * 100);
-		// 원작 invYear: 큰 오르내림만, 3년 안에는 다시 쓰지 않음 (45% 넘게 오르거나 35% 넘게 떨어지면 예외)
-		//   문장도 원작대로 (예전 '주식 (지수)가 크게 올라 맡긴 돈이…'는 어색했고 2년마다 나오기도 했음)
+		// 큰 오르내림만 기록, 3년 안에는 다시 쓰지 않음 (45% 넘게 오르거나 35% 넘게 떨어지면 예외)
+		//   (예전 '주식 (지수)가 크게 올라 맡긴 돈이…'는 어색했고 2년마다 나오기도 했음)
 		EngState ms = engState(life);
 		boolean extreme = r >= 0.45 || r <= -0.35;
 		boolean mktOk = extreme || ms.mktL == null || age - ms.mktL >= 3;
 		String nm = "STOCK".equals(t) ? "주식" : "WORLD".equals(t) ? "해외 지수" : INV_NAME.get(t);
 		if (r <= -0.18 && mktOk) {
-			note = ("STOCK".equals(t) ? "주식시장이 폭락해 투자금의 " : "시장이 크게 떨어져 " + nm + "에 넣어 둔 돈의 ") + pct + "%가 사라졌다. (" + wonSigned(life, gain) + ")";
+			note = ("STOCK".equals(t) ? "증시가 무너져 맡긴 돈의 " : "시세가 곤두박질쳐 " + nm + "에 넣어 둔 돈의 ") + pct + "%가 사라졌다. (" + wonSigned(life, gain) + ")";
 		} else if (r >= 0.25 && mktOk) {
-			note = iga(nm) + " 크게 올라 투자금이 " + pct + "% 불었다. (" + wonSigned(life, gain) + ")";
+			note = iga(nm) + " 크게 뛰어 맡긴 돈이 " + pct + "% 불었다. (" + wonSigned(life, gain) + ")";
 		}
 		if (note != null) {
 			ms.mktL = age;
@@ -2682,7 +2686,9 @@ public class EngineService {
 	}
 
 	// ================= 내 집 시세 · 재산 합계 (11/20) =================
-	// 집값 = 중위 소득 × 5 (도시 ×1.4, 시골 ×0.7) - 원작과 같은 식, 산 뒤에는 HOUSE_VALUE 가 해마다 그 나라 집값 흐름만큼 오르내림
+	// 집값 = basePrice: 중위 소득 × 5.2 (도시 ×1.38, 시골 ×0.64), 산 뒤에는 HOUSE_VALUE 가 해마다 그 나라 집값 흐름만큼 오르내림
+	//   도시·시골 비율은 국토교통부 2024년 주거실태조사 자가가구 PIR(전국 6.3 · 수도권 8.7 · 도지역 4.0배)에서
+	//   (8.7÷6.3 ≈ 1.38, 4.0÷6.3 ≈ 0.64), 5.2배는 우리 중위 소득이 한 사람 벌이라 가구 소득보다 작은 것을 감안한 값
 	//   집값 흐름(물가 뺀 실질): 평균 +2%, 해마다 ±6% 출렁임 - 같은 나라·같은 해면 누구에게나 같은 값 (나라·연도로 씨앗)
 	//   + 실제 큰 흐름: 한국 1998 외환 위기·2023 하락, 2002·2006·2020·2021 급등 / 일본 1991~1995 거품 붕괴 /
 	//     아시아 외환 위기 1997~1998 (태국·인도네시아·말레이시아·홍콩) / 중국 2022~2024 / 세계 금융 위기 2008 (모든 나라)
@@ -2694,7 +2700,12 @@ public class EngineService {
 			Map.entry("CHN2024", -0.06), Map.entry("THA1997", -0.15), Map.entry("IDN1998", -0.20), Map.entry("MYS1998", -0.12),
 			Map.entry("ALL2008", -0.06));
 
-	// 원작 집값 (11/23 동현님: 오르기만 함): 물가 뺀 실질로 해마다 +0.2% + 시장 순환
+	// 보통 집 한 채 값 (위 설명): 중위 소득 × 5.2 × (도시 1.38 · 시골 0.64)
+	private double basePrice(double med, LifeDTO life) {
+		return med * 5.2 * ("Y".equals(life.getIsUrban()) ? 1.38 : 0.64);
+	}
+
+	// 집값 흐름 (11/23 동현님: 오르기만 함): 물가 뺀 실질로 해마다 +0.2% + 시장 순환
 	//   시장 수준 = 지난해의 85% + 새 충격 ±5% (−60~+60%) → 몇 해 오르면 몇 해 내리는 오르내림, 길게 보면 거의 제자리
 	//   그해 변화 = 0.2% + (올해 시장 수준 − 지난해 시장 수준) + 실제 큰 흐름 (−30~+25%)
 	private double houseMarket(String cc, int year) {
@@ -2713,7 +2724,7 @@ public class EngineService {
 	}
 
 	private double housePriceOf(LifeDTO life, CountryStatDTO stat) {
-		return medIncome(life.getCurrentCountry(), stat) * 5 * ("Y".equals(life.getIsUrban()) ? 1.4 : 0.7);
+		return basePrice(medIncome(life.getCurrentCountry(), stat), life);
 	}
 
 	// 해마다 내 집 시세: 오르내린 만큼 순자산에도 더함 (주식처럼 '지난 1년 순자산' 내역에 한 줄, 5% 넘게 움직이면 인생 기록에도)
@@ -2737,7 +2748,7 @@ public class EngineService {
 		}
 		life.setAssets(life.getAssets() + d);
 		book(life, d > 0 ? "내 집 시세 오름" : "내 집 시세 내림", d);
-		// 원작처럼 크게(10% 넘게) 움직인 해만, 5년에 한 번까지 기록 (작은 오르내림은 순자산 내역에만)
+		// 크게(10% 넘게) 움직인 해만, 5년에 한 번까지 기록 (작은 오르내림은 순자산 내역에만)
 		int pct = (int) Math.round(Math.abs(r) * 100);
 		EngState hs = engState(life);
 		Integer lastHp = hs.done.get("HP");
@@ -2775,7 +2786,7 @@ public class EngineService {
 		int age = life.getCurrentAge();
 		int year = life.getBirthYear() + age;
 		java.util.Set<String> owns = ownSet(life);
-		long housePrice = Math.round(med * 5 * ("Y".equals(life.getIsUrban()) ? 1.4 : 0.7));
+		long housePrice = Math.round(basePrice(med, life));
 		// 쓸 수 있는 돈: 순자산에서 집에 묶인 계약금(집값의 20%)은 빼고 (집을 사도 그 돈을 또 쓰지 못하게)
 		long cash = Math.max(0, life.getAssets() - (owns.contains("HOUSE") ? Math.round(housePrice * 0.2) : 0));
 		Map<String, Integer> did = doneThisYear.getOrDefault(life.getLifeId(), Map.of());
@@ -2833,7 +2844,7 @@ public class EngineService {
 				d.setWhy("계약금(집값의 20%)이 모자라요");
 			} else if (age >= 65 && cash < price) {
 				d.setOk(false);
-				d.setWhy("이 나이에는 대출이 어려워 집값 전부가 필요해요");
+				d.setWhy("나이 때문에 대출이 막혀 집값을 모두 현금으로 마련해야 해요");
 			} else if (cash < price && price - cash > Math.max(0,
 					Math.max(life.getIncome(), spouseIncomeOf(life)) * 5 - Math.max(0, -life.getAssets()))) {
 				d.setOk(false); // 신용 관리: 빚 합계가 벌이의 5배를 넘으면 대출이 안 나옴 (이벤트 집 사기와 같은 기준)
@@ -2853,9 +2864,9 @@ public class EngineService {
 		// 돈 쓰기 (한 해 한 번)
 		addDo(items, did, age, cash, "DO_TRIP", "국내 여행", "행복 +4 · 관계 +1", med * 0.04, age >= 15);
 		addDo(items, did, age, cash, "DO_ABROAD", "해외 여행", "행복 +7 · 지식 +1", med * 0.2, age >= 18 && year >= 1989);
-		addDo(items, did, age, cash, "DO_PARENTS", EngineStory.parentWord(life, "부모님 용돈·병원비"), "관계 +5 · 행복 +2", med * 0.06,
+		addDo(items, did, age, cash, "DO_PARENTS", EngineStory.parentWord(life, "부모님 생활비·치료비"), "관계 +5 · 행복 +2", med * 0.06,
 				age >= 20 && !"N".equals(life.getParentAlive()));
-		addDo(items, did, age, cash, "DO_PARTY", "친구들에게 한턱내기", "관계 +3 · 행복 +1", med * 0.015, age >= 15);
+		addDo(items, did, age, cash, "DO_PARTY", "친구들 밥값 내기", "관계 +3 · 행복 +1", med * 0.015, age >= 15);
 		// 자녀 학원·과외: 학교 다닐 나이(6~18세) 아이가 있을 때만 (11/26 최종 점검: 첫째가 태어난 해에 '아이를 학원에 보냈다'가 나왔음)
 		boolean schoolKid = false;
 		if (life.getChildCount() > 0) {
@@ -2962,7 +2973,7 @@ public class EngineService {
 			long price = small ? hs.houseSm : it.getPrice(); // 작은 집이면 그 값
 			hs.houseSm = 0;
 			long cash = list.getCash(); // 쓸 수 있는 돈 (shop 과 같은 기준)
-			long help = Math.round(homeHelp(life, yearStat(life), price, cash)); // 수저별 부모님 도움 (원작 homeHelp)
+			long help = Math.round(homeHelp(life, yearStat(life), price, cash)); // 수저별 부모님 도움
 			if (help > 0) {
 				life.setAssets(life.getAssets() + help);
 				cash = cash + help;
@@ -2975,7 +2986,7 @@ public class EngineService {
 			life.setHappiness(life.getHappiness() + 10);
 			owns.add("HOUSE");
 			life.setHouseValue(price); // 이 값에서 해마다 집값 흐름만큼 오르내림 (houseStep)
-			text = (help > 0 ? "부모님의 도움을 받아 " : "") + (small ? "작은 집이지만 내 집을 마련했다!" : "내 집을 마련했다!")
+			text = (help > 0 ? "부모님이 거들어 주셔서 " : "") + (small ? "작은 집이지만 내 집을 마련했다!" : "내 집을 마련했다!")
 					+ " (" + helpNote + "집값 " + won(life, price) + (loan > 0 ? ", 대출 " + won(life, loan) + " · 이자 약 " + won(life, interest) : "") + ")";
 		} else if (it.getKind().equals("BUY")) {
 			String code = itemId.substring(4);
@@ -3151,7 +3162,7 @@ public class EngineService {
 		saveEventLog(life, life.getCurrentAge() - 1, null, null, note);
 		List<EventResultDTO> shown = new ArrayList<>();
 		shown.add(noteEvent(note));
-		String fund = startFund(life, stat); // 수저별 살림 밑천 (원작)
+		String fund = startFund(life, stat); // 수저별 살림 밑천
 		if (fund != null) {
 			saveEventLog(life, life.getCurrentAge() - 1, null, null, fund);
 			shown.add(noteEvent(fund));
@@ -3162,7 +3173,7 @@ public class EngineService {
 		return life;
 	}
 
-	// 나이대 판정 (원작 기준)
+	// 나이대 판정
 	private String stageOf(LifeDTO life) {
 		int age = life.getCurrentAge();
 		String level = life.getEduLevel();
@@ -3189,10 +3200,10 @@ public class EngineService {
 		return "JOBLESS"; // 학교·일 없는 18세 이상 (무직 성인)
 	}
 
-	// 나이대별로 고를 수 있는 집중 목록 (원작 기준 + 나이에 맞게 조금씩 바뀜)
+	// 나이대별로 고를 수 있는 집중 목록 (나이에 맞게 조금씩 바뀜)
 	//   학생: 공부·친구·집안 돕기·운동·취미 + 15세부터 진로 준비(취업 준비)
 	//   대학생·직장인·무직: 18~39세 미혼이면 연애·만남 (LOVE)
-	//   무직 40세 미만: 취업 준비, 노년: 종교·봉사 (원작 faith)
+	//   무직 40세 미만: 취업 준비, 노년: 종교·봉사
 	private List<String> focusOptions(String stage, LifeDTO life) {
 		List<String> list = new ArrayList<>();
 		int age = life.getCurrentAge();
@@ -3250,9 +3261,10 @@ public class EngineService {
 		return list.contains(want) ? want : list.get(0);
 	}
 
-	// 집중별 1년 능력치 효과 (원작 FOCUS 수치: 건강, 행복, 관계)
-	// 지식은 여기서 바로 더하지 않고 C05 지식 계산(knowEff)에서 반영 (원작 기준)
-	// 건강 관리의 건강 효과는 나이가 들수록 줄어듦 (원작 fitK)
+	// 집중별 1년 능력치 효과 (12/11 우리 기준으로 새로 정함)
+	//   기준: 몸을 쓰면 건강, 사람을 만나면 관계, 즐거우면 행복이 오르고, 오래 앉아 있거나 무리하면 깎임
+	//   (한 해에 많이 움직여도 ±5 안쪽, 지식은 여기서 더하지 않고 C05 지식 계산 knowEff 에서)
+	//   건강 관리의 건강 효과는 나이가 들수록 줄어듦 (fitK)
 	private void applyFocus(LifeDTO life) {
 		String f = life.getFocusCode();
 		if (f == null || inPrison(life)) { // 0~5세 · 수감 중
@@ -3260,22 +3272,22 @@ public class EngineService {
 		}
 		double hl = 0, hp = 0, re = 0;
 		switch (f) {
-		case "STUDY":    hp = -1; re = -1;          break; // 공부 (지식 +, C05)
-		case "PLAY":     re = 4; hp = 4;            break; // 친구·놀이
-		case "HOUSE":    re = 2;                    break; // 집안 돕기
-		case "SPORT":    hl = 4; hp = 2; re = 1;    break; // 운동
-		case "HOBBY":    hp = 4;                    break; // 취미
-		case "PARTTIME": hp = -1; re = 1;           break; // 아르바이트 (소득은 C06)
-		case "JOB_PREP": hp = -2;                   break; // 취업 준비 (준비 점수는 C06)
-		case "WORK":     hl = -3; hp = -2; re = -2; break; // 일에 몰두 (소득은 C06)
-		case "BALANCE":  hl = 1; hp = 1; re = 1;    break; // 균형
-		case "FAMILY":   re = 5; hp = 3;            break; // 가족·친구
-		case "HEALTH":   hl = 5 * fitK(life.getCurrentAge()); hp = 1; break; // 건강 관리
-		case "SELF_DEV": hp = -1;                   break; // 자기계발 (지식 +, C05)
-		case "BRAIN":    hp = 1; re = 1;            break; // 두뇌 활동 (지식 +, C05)
-		case "REST":     hl = 2; hp = 2;            break; // 휴식
-		case "LOVE":     re = 2; hp = 3;            break; // 연애·만남 (결혼 확률은 윤아님 연애·결혼 템플릿 보정)
-		case "FAITH":    re = 3; hp = 3;            break; // 종교·봉사 (원작 faith)
+		case "STUDY":    hl = -0.5; hp = -1.5; re = -0.5; break; // 공부: 오래 앉아 있음 (지식 +, C05)
+		case "PLAY":     hl = 0.5; re = 3.5; hp = 3.5;  break; // 친구·놀이
+		case "HOUSE":    re = 2.5; hp = 0.5;            break; // 집안 돕기
+		case "SPORT":    hl = 4.5; hp = 1.5; re = 0.5;  break; // 운동
+		case "HOBBY":    hp = 3.5; re = 0.5;            break; // 취미
+		case "PARTTIME": hl = -0.5; hp = -1; re = 0.5;  break; // 아르바이트 (소득은 C06)
+		case "JOB_PREP": hp = -2.5; re = -0.5;          break; // 취업 준비 (준비 점수는 C06)
+		case "WORK":     hl = -2.5; hp = -1.5; re = -2.5; break; // 일에 몰두 (소득은 C06)
+		case "BALANCE":  hl = 1; hp = 1.5; re = 1;      break; // 균형
+		case "FAMILY":   re = 4.5; hp = 3;              break; // 가족·친구
+		case "HEALTH":   hl = 5.5 * fitK(life.getCurrentAge()); hp = 0.5; break; // 건강 관리
+		case "SELF_DEV": hp = -0.5; re = 0.5;           break; // 자기계발: 강의·모임에서 사람도 만남 (지식 +, C05)
+		case "BRAIN":    hp = 1; re = 0.5;              break; // 두뇌 활동 (지식 +, C05)
+		case "REST":     hl = 2.5; hp = 2; re = -0.5;   break; // 휴식
+		case "LOVE":     re = 2.5; hp = 3;              break; // 연애·만남 (결혼 확률은 윤아님 연애·결혼 템플릿 보정)
+		case "FAITH":    re = 3.5; hp = 2.5;            break; // 종교·봉사
 		}
 		life.setHealth(life.getHealth() + hl);
 		life.setHappiness(life.getHappiness() + hp);
@@ -3284,21 +3296,22 @@ public class EngineService {
 
 	// ================= C05 능력치 =================
 
-	// 나이별 기대 건강 (원작 기준): 0세 72, 1~4세 80, 5~29세 90, 30~59세 매년 -0.6, 60세부터 매년 -0.95 (최소 15)
+	// 나이별 기대 건강 (12/11 새 곡선): 0세 74, 1~4세 82, 5~29세 90,
+	//   30세부터 해마다 -0.5, 50세부터는 (나이-50)²×0.01 만큼 더 빨리 (60세 74 · 70세 66 · 80세 56 · 90세 44, 최소 15)
+	//   사망 판정·건강 목표·행복 보정이 모두 이 값과의 차이로 움직여서, 곡선을 바꿔도 수명 자체는 생명표가 정함
 	private double expHealth(int age) {
 		if (age < 1) {
-			return 72;
+			return 74;
 		} else if (age < 5) {
-			return 80;
+			return 82;
 		} else if (age < 30) {
 			return 90;
-		} else if (age < 60) {
-			return 90 - (age - 30) * 0.6;
 		}
-		return Math.max(15, 72 - (age - 60) * 0.95);
+		double d = Math.max(0, age - 50);
+		return Math.max(15, 90 - (age - 30) * 0.5 - d * d * 0.01);
 	}
 
-	// 자연 변화 (원작 기준)
+	// 자연 변화: 해마다 능력치가 그 나이·처지의 목표 쪽으로 조금씩 움직임
 	private void naturalChange(LifeDTO life, CountryStatDTO stat) {
 		int age = life.getCurrentAge();
 		String cc = life.getCurrentCountry();
@@ -3306,7 +3319,7 @@ public class EngineService {
 		double c = clamp((age - 14) / 6.0, 0, 1); // 15~20세에 걸쳐 어른 기준으로 바뀜
 		boolean student = "ENROLLED".equals(life.getSchoolStatus());
 
-		// 1. 지식 (원작 knowYear): 지식 = 또래 가운데 위치 = 100 × Φ(재능 × 나이 비중 + 쌓은 실력)
+		// 1. 지식: 지식 = 또래 가운데 위치 = 100 × Φ(재능 × 나이 비중 + 쌓은 실력)
 		//    쌓은 실력은 해마다 조금씩 빠지고(25세 전 ×0.97, 그 후 ×0.985), 집중·학교에 따라 더해짐
 		double tal = talent(life);
 		double kE;
@@ -3336,8 +3349,8 @@ public class EngineService {
 		life.setKnowledge(clamp(100 * normCdf(talW(age) * tal + kE), 0.5, 99.9));
 
 		// 2. 건강: 목표 = 기대 건강 + (가정형편-3)×1.5 + 건강 관리 6×fitK, 매년 차이의 25%만큼 이동
-		//    5세 미만은 해마다 아플 위험만큼 건강이 깎임 (원작 kidSickP: 아이 질병 평균값)
-		//    빚이 무거우면 -2 (원작 debtHeavy)
+		//    5세 미만은 해마다 아플 위험만큼 건강이 깎임 (kidSickP)
+		//    빚이 무거우면 -2 (debtHeavy)
 		boolean heavyDebt = debtHeavy(life, stat);
 		double healthGoal = expHealth(age + 1) + (life.getWealthClass() - 3) * 1.5;
 		if ("HEALTH".equals(focus)) {
@@ -3369,7 +3382,7 @@ public class EngineService {
 
 		// 4. 행복: 목표 = 나라 행복 기준(28 + happyBase×5.5) + 경제적 위치 + 관계 보정 + 건강 보정 - 빚 (어른은 -12)
 		//    경제적 위치: 어른은 (소득 위치 - 0.5)×18, 18세 미만·학생은 (가정형편-3)×3
-		double hapGoal = 28 + happyBase(stat) * 5.5; // 12/11: 원작 고정 행복 점수 대신 그해 GDP · 기대수명
+		double hapGoal = 28 + happyBase(stat) * 5.5; // 12/11: 그해 GDP · 기대수명으로 만든 나라 행복 기준
 		// 12/11 전쟁·분쟁이 이어지는 동안 (그해 사는 나라 기준): 전쟁 -8, 분쟁 -2
 		//   전쟁 소식·역사 이벤트는 그해 한 번 행복을 깎지만, 행복은 해마다 목표 쪽으로 돌아가서 오래 이어지는 전쟁은 따로 깎음
 		int warLv = WarTable.level(cc, life.getBirthYear() + age);
@@ -3381,7 +3394,7 @@ public class EngineService {
 		}
 		hapGoal = hapGoal + (life.getRelation() - 50) * 0.25 + (life.getHealth() - expHealth(age + 1)) * 0.2;
 		if (heavyDebt) {
-			hapGoal = hapGoal - 6; // 무거운 빚 (원작)
+			hapGoal = hapGoal - 6; // 무거운 빚
 		} else if (life.getAssets() < 0) {
 			hapGoal = hapGoal - 1;
 		}
@@ -3460,12 +3473,12 @@ public class EngineService {
 		}
 
 		// 2. 진학: 아직 입학 전이거나, 졸업한 해에 다음 단계 입학 나이면 판정
-		//   중학교·고등학교·대학(next 1~3)은 붙으면 그해 끝에 갈지 말지 직접 고름 (C06-4 진학 선택, 원작 school2·school3·college)
+		//   중학교·고등학교·대학(next 1~3)은 붙으면 그해 끝에 갈지 말지 직접 고름 (C06-4 진학 선택)
 		//   제때(onTime) 못 붙으면 다음 해 한 번 더 도전 (11/19 일지), 두 번째도 못 붙으면 "형편이 어려워 못 갔다" 한 줄
 		//   기다리던 진학 선택을 서버 재시작으로 잃었을 때도 같은 '한 해 늦게' 판정으로 다시 고름
 		int next = idx + 1;
 		boolean canEnter = (idx == -1 && status == null) || "GRADUATED".equals(status);
-		boolean choose = next >= 1 && next <= 4; // 대학원(4)도 붙으면 갈지 고름 (원작 afterUni, 11/23)
+		boolean choose = next >= 1 && next <= 4; // 대학원(4)도 붙으면 갈지 고름
 		boolean onTime = next < levels.length && age == startAges[next];
 		boolean late = choose && age == startAges[next] + 1 && !schoolDecided(life, next);
 		if (canEnter && (onTime || late)) {
@@ -3478,7 +3491,7 @@ public class EngineService {
 				life.setSchoolStatus("ENROLLED");
 				life.setDropReason(null);
 			} else if (next == 0 && onTime) {
-				// 초등학교에 못 감 (원작 outWhy start): 까닭 한 줄 + 몇 해 안에 '학교에 가고 싶어요' 선택
+				// 초등학교에 못 감: 까닭 한 줄 + 몇 해 안에 '학교에 가고 싶어요' 선택
 				String t = elemWhy(life, stat);
 				saveEventLog(life, age - 1, null, null, t);
 				addYearNote(life, t);
@@ -3487,11 +3500,11 @@ public class EngineService {
 				// 대학원은 붙지 않으면 조용히 넘어감 (지원했는지 모르는 사람에게 '떨어졌다'를 쓰지 않음, 다시 보지도 않음)
 				markEngineDone(engState(life), EngineChoice.byKey("SCHOOL_GRAD"), age - 1);
 			} else if (next == 3 && onTime) {
-				// 대학 첫 낙방: 재수할지 묻기 (원작 retake) - 창이 안 뜨면 예전처럼 다음 해 다시 판정
+				// 대학 첫 낙방: 재수할지 묻기 - 창이 안 뜨면 예전처럼 다음 해 다시 판정
 				engState(life).retakeAsk = true;
 			} else if (choose && onTime && next >= 3) {
 				// 첫해 낙방: 기록만 남기고 다음 해 다시 판정 (late)
-				// 중학교·고등학교는 원작처럼 '재수'가 없음 → 아래에서 바로 못 간 까닭 한 줄 (11/23 300번 점검: 중학교 '내년에 다시 도전'이 어색)
+				// 중학교·고등학교는 '재수'가 없음 → 아래에서 바로 못 간 까닭 한 줄 (11/23 300번 점검: 중학교 '내년에 다시 도전'이 어색)
 				// 기록은 졸업 문장 뒤에 오도록 nextYear 의 졸업·입학 기록 다음에 저장 (EngState.schoolNote)
 				engState(life).schoolNote = SCHOOL_NAME.getOrDefault(levels[next], "학교") + "에 들어가지 못했다. 내년에 다시 도전하기로 했다.";
 			} else if (choose) {
@@ -3510,7 +3523,7 @@ public class EngineService {
 		}
 	}
 
-	// 초등학교에 못 간 까닭 (원작 outWhy start)
+	// 초등학교에 못 간 까닭
 	private String elemWhy(LifeDTO life, CountryStatDTO stat) {
 		String g = groupOf(life.getCurrentCountry(), stat);
 		boolean rural = !"Y".equals(life.getIsUrban());
@@ -3530,18 +3543,20 @@ public class EngineService {
 		return engState(life).done.containsKey("SCHOOL_" + levels[next]);
 	}
 
-	// 원작 odds: 확률 p를 배율 k만큼 "승산"으로 키우거나 줄임 (확률을 그냥 곱하면 1을 넘으니 승산으로 곱함)
+	// 승산(odds) 곱하기: 확률 p를 배율 k만큼 키우거나 줄임 (확률을 그냥 곱하면 1을 넘으니 p/(1-p)에 곱함, 로지스틱 회귀와 같은 방식)
 	private double odds(double p, double k) {
 		p = clamp(p, 1e-4, 1 - 1e-4);
 		return p * k / (1 - p + p * k);
 	}
 
-	// 단계별 진학 확률 (원작 eduProbs)
-	// 권역 진학률(또래 중 그 단계까지 가는 비율)로 "앞 단계를 마친 사람 중 다음 단계로 가는 비율"을 구하고
+	// 단계별 진학 확률 (12/11 우리 값)
+	// 권역 진학률(또래 중 그 단계까지 가는 비율, DB)로 "앞 단계를 마친 사람 중 다음 단계로 가는 비율"을 구하고
 	// 가정형편·도시/시골 배율을 승산에 곱함
-	//   배율 = e^(m×(가정형편-3)) × (구매력 1인당 GDP 15,000 미만이면 도시 1.4 / 시골 0.75), m = 15,000 미만 0.6, 이상 0.45
-	//   대학: 졸업까지 가는 비율 = 대학 진학률 × 0.75 (최대 78%), 여자 ×1.2(남아시아·중동 제외)·남자 ×0.9
-	//   지식이 아주 높으면(또래 상위 4%) 대학 진학 더 쉬움 (원작 uniTop)
+	//   배율 = e^(m×(가정형편-3)) × (구매력 1인당 GDP 15,000 미만이면 도시 1.35 / 시골 0.8), m = 15,000 미만 0.5, 이상 0.4
+	//     (형편 1분위와 5분위의 진학 승산 차 ≈ e^2 ≈ 7배 · 부유한 나라일수록 공교육이 넓어 차이가 줄어듦)
+	//   대학: 졸업까지 가는 비율 = 대학 진학률 × 0.8 (최대 80%), 여자 ×1.15(남아시아·중동 제외)·남자 ×0.92
+	//     (동아시아·동남아는 요즘 여자 대학 진학률이 남자보다 높음 - UNESCO UIS 고등교육 총취학률 성비)
+	//   지식이 또래 상위 5% 안이면 대학 진학이 더 쉬움
 	private double[] eduProbs(LifeDTO life, CountryStatDTO stat) {
 		double elem = 80, middle = 60, high = 40, uni = 15;
 		RegionStatDTO rs = regionStat(life);
@@ -3562,41 +3577,40 @@ public class EngineService {
 		double p1 = clamp(elem / 100, 0.02, 0.999);
 		double p2 = Math.min(clamp(middle / 100, 0.01, 0.999), p1 * 0.998);
 		double p3 = Math.min(clamp(high / 100, 0.005, 0.999), p2 * 0.998);
-		double u = Math.min(Math.min(0.78, uni / 100 * 0.75), p3 * 0.95);
+		double u = Math.min(Math.min(0.8, uni / 100 * 0.8), p3 * 0.95);
 
 		double ppp = toPpp(gdpOf(stat));
 		boolean lowInc = ppp < 15000;
-		double d = Math.exp((lowInc ? 0.6 : 0.45) * (life.getWealthClass() - 3));
+		double d = Math.exp((lowInc ? 0.5 : 0.4) * (life.getWealthClass() - 3));
 		if (lowInc) {
-			d = d * ("Y".equals(life.getIsUrban()) ? 1.4 : 0.75);
+			d = d * ("Y".equals(life.getIsUrban()) ? 1.35 : 0.8);
 		}
 		String g = groupOf(life.getCurrentCountry(), stat);
 		double uniK = d;
 		if ("F".equals(life.getGender())) {
-			uniK = d * (g.equals("sa") || g.equals("mena") || g.equals("ssa") ? 1 : 1.2);
+			uniK = d * (g.equals("sa") || g.equals("mena") || g.equals("ssa") ? 1 : 1.15);
 		} else {
-			uniK = d * 0.9;
+			uniK = d * 0.92;
 		}
 		double t1 = odds(p1, d);
 		double t2 = odds(p2 / p1, d);
 		double t3 = odds(p3 / p2, d);
 		double t4 = odds(Math.min(0.95, u / Math.max(p3, 0.05)), uniK);
-		if (kz(life) >= 1.75) {
-			t4 = 1 - (1 - t4) * (1 - 0.75 * clamp((t4 - 0.1) / 0.2, 0, 1));
+		if (kz(life) >= 1.645) { // 상위 5%: 못 갈 확률을 최대 60% 줄임 (원래 진학률이 아주 낮은 나라에선 덜)
+			t4 = 1 - (1 - t4) * (1 - 0.6 * clamp((t4 - 0.08) / 0.25, 0, 1));
 		}
 		return new double[] { t1, t2, t3, t4 };
 	}
 
-	// 지식을 또래 가운데 위치 점수(z)로 (원작 kzOf)
+	// 지식(또래 가운데 백분위)을 표준점수 z로
 	private double kz(LifeDTO life) {
 		return invNorm(clamp(life.getKnowledge(), 0.5, 99.9) / 100);
 	}
 
-	// 진학 확률 (원작 eduProbs, 대학원은 원작 gradAdmit)
+	// 진학 확률 (대학원은 아래 합격 식)
 	private double enrollRate(LifeDTO life, CountryStatDTO stat, int next) {
 		if (next == 4) {
 			// 대학원 합격: 0.1 + 대학 진학률÷400 + (지식-40)÷300 + (가정형편-3)×0.03 (5~45%)
-			//   원작은 플레이어가 지원할지 고르는데, 우리는 자동 진행이라 대학 졸업자 절반이 지원한다고 봄
 			double uni = 15;
 			RegionStatDTO rs = regionStat(life);
 			if (rs != null && rs.getEnrollUni() != null) {
@@ -3608,14 +3622,13 @@ public class EngineService {
 		return eduProbs(life, stat)[next];
 	}
 
-	// 1년 중퇴 확률 (원작 lsKeep·usKeep)
-	// 중학교·고등학교는 원작식, 대학은 명세서 C06-3 지식 배율 (초등·대학원은 중퇴 없음)
-	//   끝까지 다닐 확률 = 그 단계 진학 확률을 노력 배율만큼 키운 값 (최소 중학교 10%·고등학교 8%)
-	//   노력 배율 = 1.15 × (13세 이하 1.7, 그 위 2.05) × e^(0.85×지식 z - 0.36)
+	// 1년 중퇴 확률 (12/11 우리 값) - 초등·대학원은 중퇴 없음
+	//   중학교·고등학교: 끝까지 다닐 확률 = 그 단계 진학 확률을 노력 배율만큼 승산으로 키운 값 (최소 중학교 10%·고등학교 8%)
+	//     노력 배율 = (13세 이하 1.9, 그 위 2.3) × e^(0.8×지식 z − 0.32) (지식 z 평균이 0이라 평균 배율은 그대로)
 	//   1년 중퇴 확률 = 1 - 끝까지 다닐 확률^(1/2) (3년 과정이라 2번 판정)
 	private double dropRate(LifeDTO life, int idx) {
 		if (idx == 3) {
-			// 대학 중퇴 (명세서 C06-3, 원작에는 없음): 1년 2.5% × 형편(1~2분위 ×1.5) × 지식 배율 → 4년 동안 평균 약 10%
+			// 대학 중퇴 (명세서 C06-3): 1년 2.5% × 형편(1~2분위 ×1.5) × 지식 배율 → 4년 동안 평균 약 10%
 			double k = life.getKnowledge();
 			double kMul = k >= 85 ? 0.45 : k >= 70 ? 0.78 : k >= 50 ? 1.12 : 1.68;
 			return 0.025 * (life.getWealthClass() <= 2 ? 1.5 : 1) * kMul;
@@ -3625,8 +3638,8 @@ public class EngineService {
 		}
 		CountryStatDTO stat = yearStat(life);
 		double[] t = eduProbs(life, stat);
-		double effort = 1.15 * (life.getCurrentAge() <= 13 ? 1.7 : 2.05)
-				* Math.exp(0.85 * clamp(kz(life), -3, 3) - 0.85 * 0.85 / 2);
+		double effort = (life.getCurrentAge() <= 13 ? 1.9 : 2.3)
+				* Math.exp(0.8 * clamp(kz(life), -3, 3) - 0.8 * 0.8 / 2);
 		double keep = idx == 1 ? odds(Math.max(t[1], 0.1), effort) : odds(Math.max(t[2], 0.08), effort);
 		keep = clamp(keep, 0.05, 1);
 		return 1 - Math.pow(keep, 1.0 / (years[idx] - 1));
@@ -3694,7 +3707,7 @@ public class EngineService {
 	private void jobStep(LifeDTO life, CountryStatDTO stat) {
 		int age = life.getCurrentAge();
 
-		// 0. 출소 (원작: 형기를 채운 해 끝에 구직 중으로) - 출소 문장은 milestones
+		// 0. 출소 (형기를 채운 해 끝에 구직 중으로) - 출소 문장은 milestones
 		int[] pr = prisonSpan(life);
 		if (inPrison(life) && (pr == null || age >= pr[0] + pr[1])) {
 			life.setJobStatus("UNEMPLOYED");
@@ -3706,7 +3719,7 @@ public class EngineService {
 		if ("EMPLOYED".equals(life.getJobStatus()) && age >= retireAge(life, stat)) {
 			boolean rehired = age - life.getJobYears() >= retireAge(life, stat);
 			if (!rehired) {
-				// 원작 retire: 정년이 되면 은퇴할지 묻고, 시간제·계속 일하기를 고르면 5년 더 (건강 40 미만이면 그만둠)
+				// 정년이 되면 은퇴할지 묻고, 시간제·계속 일하기를 고르면 5년 더 (건강 40 미만이면 그만둠)
 				EngState rs = engState(life);
 				if (rs.retUntil != null && age <= rs.retUntil && life.getHealth() >= 40) {
 					return;
@@ -3734,7 +3747,7 @@ public class EngineService {
 			life.setPension(pensionOf(life, stat));
 		}
 
-		// 1-1. 연금 없는 은퇴자가 모아 둔 돈이 모자라면 다시 일함 (원작 oldBackYear)
+		// 1-1. 연금 없는 은퇴자가 모아 둔 돈이 모자라면 다시 일함
 		//      75세 전·건강 40 이상, 재산 < 최소 생활비 3년치면 40% 확률로 일자리를 구함
 		if ("RETIRED".equals(life.getJobStatus()) && age < 75 && life.getHealth() >= 40
 				&& (life.getPension() == null || life.getPension() == 0)) {
@@ -3751,20 +3764,21 @@ public class EngineService {
 					life.setJobYears(0);
 					addExperience(life, job.getJobId()); // 직업 경험 (C05)
 					// 인생 기록 (EVENT_ID는 비워 둠: LIFE_EVENT_LOG.EVENT_ID는 빈 값 허용)
-					saveEventLog(life, age, null, null, "모아 둔 돈만으로는 살기 어려워 " + job.getJobName() + " 일을 다시 시작했다.");
+					saveEventLog(life, age, null, null, "저축만으로는 생활비가 모자라 " + job.getJobName() + " 일을 다시 시작했다.");
 				}
 			}
 			return;
 		}
 
-		// 1-2. 가게(자영업 사장)는 몇 해에 걸쳐 버티거나 접음 (원작 bizStart · BIZ_Y1)
+		// 1-2. 가게(자영업 사장)는 몇 해에 걸쳐 버티거나 접음
 		bizYear(life, stat);
 
 		// 2. 성인(JOB_MIN_AGE) 이상, 학교 안 다니고, 일자리가 없으면 매년 직업 3개 제안
 		showOffers(life, stat);
 	}
 
-	// 원작: 새 가게의 약 29%는 첫해를 못 넘기고, 그 뒤로도 해마다 몇 %씩 문을 닫음 (5년 안에 절반쯤)
+	// 새 가게의 약 3분의 1은 첫해를 못 넘기고, 그 뒤로도 해마다 문을 닫아 5년 뒤 남는 가게는 37%쯤
+	//   (통계청 기업생멸행정통계: 신생 기업 1년 생존율 60%대 · 5년 생존율 30%대)
 	//   운영 연수(jobYears, moneyStep 에서 +1)가 적을수록 닫을 확률이 높음. 드물게 크게 자리를 잡아 벌이가 늘어남
 	//   접으면 가게 살림을 헐값에 정리하는 손해(중위 소득 × 1.5 × 45%)가 나고, 다음 해부터 다시 일자리를 구함
 	private void bizYear(LifeDTO life, CountryStatDTO stat) {
@@ -3776,7 +3790,7 @@ public class EngineService {
 			return; // 8년 넘게 버틴 가게는 자리를 잡은 것으로 봄
 		}
 		int lived = life.getCurrentAge() - 1;
-		double close = y <= 1 ? 0.25 : y <= 3 ? 0.12 : 0.07;
+		double close = y <= 1 ? 0.33 : y <= 3 ? 0.17 : 0.1;
 		if (random.nextDouble() < close) {
 			double med = medIncome(life.getCurrentCountry(), stat);
 			long loss = Math.round(med * 1.5 * 0.45);
@@ -3807,13 +3821,13 @@ public class EngineService {
 		life.setEvents(list);
 	}
 
-	// 첫 스마트폰 (원작 phoneYear): 그 나라에 스마트폰이 흔해진 해부터 그해 바로 장만
-	//   (예전엔 이야기 한 줄로 가끔 뽑혀서 2020년 37세에야 생기기도 함 → 11/20 동현님 요청으로 원작식)
+	// 첫 스마트폰: 그 나라에 스마트폰이 흔해진 해부터 그해 바로 장만
+	//   (예전엔 이야기 한 줄로 가끔 뽑혀서 2020년 37세에야 생기기도 함 → 11/20 동현님 요청으로 흔해진 해에 바로)
 	//   흔해진 해: 구매력 1인당 GDP 3만 달러 이상 2009년, 1.5만 이상 2013년, 8천 이상 2016년, 4천 이상 2019년, 그 아래 2022년
-	//     (원작: 스마트폰 시대(고소득 2008년·그 외 2012년) + 인터넷 사용률 80% 이상, 우리 DB엔 사용률이 없어 소득으로 대신)
+	//     (스마트폰 시대: 고소득 2008년·그 외 2012년부터, 인터넷 사용률은 우리 DB에 없어 소득으로 대신)
 	//   10~12세 35%, 13~17세는 부모가 사 줌 (학교 안 다니는 가난한 집 아이는 15세부터 직접 벌어서)
 	//   어른은 값(구매력 200달러)을 냄, 모자라면 중고(40%), 벌이가 없거나 빚이 무거운데 모자라면 미룸
-	//   북한은 도시·넉넉한 어른만 해마다 3% (원작 nkPhone)
+	//   북한은 도시·넉넉한 어른만 해마다 3%
 	private void phoneYear(LifeDTO life, CountryStatDTO stat) {
 		java.util.LinkedHashSet<String> owns = ownSet(life);
 		if (owns.contains("PHONE") || !"PLAYING".equals(life.getStatus())) {
@@ -3852,7 +3866,7 @@ public class EngineService {
 			}
 			if (tight) {
 				price = Math.round(price * 0.4);
-				text = "형편에 맞춰 중고 스마트폰을 하나 장만했다.";
+				text = "새것 대신 쓰던 스마트폰을 싸게 구해 처음 손에 넣었다.";
 			}
 			life.setAssets(life.getAssets() - price);
 			book(life, "스마트폰 구입", -price);
@@ -3866,7 +3880,7 @@ public class EngineService {
 		addYearNote(life, text);
 	}
 
-	// 취미: 해마다 효과 × 0.25 (원작 값이 한 해 효과로는 커서, 몇 해에 걸쳐 쌓이게), 18세부터 비용 (중위 소득 × 비율)
+	// 취미: 해마다 작은 효과 (EngineChoice.HOBBIES 의 한 해 값), 18세부터 비용 (중위 소득 × 비율)
 	private void hobbyYear(LifeDTO life, CountryStatDTO stat) {
 		if (life.getOwns() == null || !"PLAYING".equals(life.getStatus())) {
 			return;
@@ -3881,10 +3895,10 @@ public class EngineService {
 		if (h == null) {
 			return;
 		}
-		life.setHappiness(life.getHappiness() + Double.parseDouble(h[2]) * 0.25);
-		life.setHealth(life.getHealth() + Double.parseDouble(h[3]) * 0.25);
-		life.setRelation(life.getRelation() + Double.parseDouble(h[4]) * 0.25);
-		life.setKnowledge(life.getKnowledge() + Double.parseDouble(h[5]) * 0.25);
+		life.setHappiness(life.getHappiness() + Double.parseDouble(h[2]));
+		life.setHealth(life.getHealth() + Double.parseDouble(h[3]));
+		life.setRelation(life.getRelation() + Double.parseDouble(h[4]));
+		life.setKnowledge(life.getKnowledge() + Double.parseDouble(h[5]));
 		if (life.getCurrentAge() >= 18 && (life.getIncome() > 0 || life.getAssets() > 0)) {
 			double cost = medIncome(life.getCurrentCountry(), stat) * Double.parseDouble(h[6]);
 			life.setAssets(life.getAssets() - Math.round(cost));
@@ -3892,10 +3906,10 @@ public class EngineService {
 		}
 	}
 
-	// ================= 병역 (원작 service · KR_SVC, 한국 남성 · 북한) =================
-	//   한국: 19~28세에 학교를 다니지 않으면 통지서. 판정은 해마다 비율이 다름 (원작 KR_SVC: 보충역·면제 비율)
+	// ================= 병역 (한국 남성 · 북한) =================
+	//   한국: 19~28세에 학교를 다니지 않으면 통지서. 판정은 시대마다 비율이 다름 (어림값: 1970~80년대는 입영 대상이 넘쳐 보충역·면제가 많았고, 1990년대부터 크게 줄어듦)
 	//     보충역 비율 ×1.4 (중졸 이하) / ×0.85 (대학) / ×1.3 (건강 45 미만)
-	//     현역 복무: 육군 1968년 전 36개월 → 2020년부터 18개월, 해군·공군은 조금 더 김 / 보충역 12~28개월 (원작 krMonths)
+	//     현역 복무: 육군 1968년 전 36개월 → 2020년부터 18개월, 해군·공군은 조금 더 김 / 보충역 12~28개월
 	//     복무 중: 일자리 제안 없음, 하던 일은 그만둠, 해마다 행복 −2 · 관계 −1 · 건강 +1 (보충역은 행복 −1만)
 	//   북한: 17세에 입대해 약 10년 복무 (창 없이)
 	//   상태는 LIFE.OWNS 에 SVC-ON-전역나이-종류-개월 / SVC-DONE / SVC-EX (DB 구조 그대로)
@@ -3987,7 +4001,7 @@ public class EngineService {
 	private String svcBody(LifeDTO life, String key) {
 		int y = life.getBirthYear() + life.getCurrentAge() - 1;
 		if ("SVC_SUP".equals(key)) {
-			return "병역판정검사에서 보충역 판정을 받아 " + krSupName(y) + "으로 소집돼요. 기초 군사훈련을 받은 뒤 집에서 출퇴근하며 약 "
+			return "징병 검사에서 사회복무 대상으로 분류되어 " + krSupName(y) + "으로 근무하게 돼요. 짧은 훈련을 마치면 집에서 다니며 약 "
 					+ krSupMonths(y) + "개월 복무해요.";
 		}
 		return "대한민국에서는 남성에게 병역 의무가 있어요. 육군 복무 기간은 약 " + krArmyMonths(y) + "개월이에요. 해군(약 "
@@ -4033,7 +4047,7 @@ public class EngineService {
 			if ("EMPLOYED".equals(life.getJobStatus())) {
 				life.setJobStatus("UNEMPLOYED");
 				life.setJobYears(0);
-				text = text + " 하던 일은 그만두었다.";
+				text = text + " 다니던 일은 접었다.";
 			}
 		}
 		int end = life.getCurrentAge() + (int) Math.ceil(months / 12.0);
@@ -4064,7 +4078,7 @@ public class EngineService {
 		if (age >= end) {
 			setSvcTok(life, "SVC-DONE");
 			life.setHappiness(life.getHappiness() + 3);
-			String n = sup ? "소집 해제되었다. 약 " + p[4] + "개월의 복무를 마쳤다." : "약 " + p[4] + "개월의 복무를 마치고 전역했다.";
+			String n = sup ? "소집 해제되었다. 약 " + p[4] + "개월의 복무를 마쳤다." : "약 " + p[4] + "개월 군 생활을 끝내고 집으로 돌아왔다.";
 			saveEventLog(life, age, null, null, n);
 			addYearNote(life, n);
 			return;
@@ -4175,10 +4189,10 @@ public class EngineService {
 		return t;
 	}
 
-	// 대학 진학 선택 창에 붙일 등록금 안내 (원작 tuiYear 첫해 문장)
+	// 대학 진학 선택 창에 붙일 등록금 안내
 	private String uniFeeNote(LifeDTO life, CountryStatDTO stat, boolean grad) {
 		if (freeUni(life)) {
-			return "등록금은 없고, 나라에서 주는 장학금을 받으며 기숙사에서 지내요.";
+			return "학비는 나라가 대 주고, 기숙사에서 먹고 자며 공부해요.";
 		}
 		Tui t = tuition(life, stat, medIncome(life.getCurrentCountry(), stat), grad);
 		if (t == null) {
@@ -4192,7 +4206,7 @@ public class EngineService {
 		return sb.toString();
 	}
 
-	// 등록금을 누가 내는지 (원작 문장)
+	// 등록금을 누가 내는지
 	private String feeWho(LifeDTO life, Tui t, boolean future) {
 		if (t.rest <= t.fee * 0.02) {
 			return t.fam > 0 ? (future ? "나머지는 부모님이 내 주세요." : "나머지는 부모님이 내 주셨다.") : "";
@@ -4200,7 +4214,7 @@ public class EngineService {
 		String self = stuLoanOK(life) ? (future ? "학자금 대출로 내요" : "학자금 대출로 냈다") : (future ? "스스로 마련해야 해요" : "스스로 마련했다");
 		if (t.fam > 0) {
 			int pct = (int) Math.round(t.famShare * 100);
-			return future ? "부모님이 " + pct + "%를 보태 주시고, 나머지는 " + self + "."
+			return future ? "부모님이 " + pct + "%를 내 주시고, 남은 몫은 " + self + "."
 					: "부모님이 " + pct + "%를 보태 주셨고, 나머지는 " + self + ".";
 		}
 		return (future ? "부모님 도움은 어려워, 등록금은 " : "부모님 도움 없이 등록금은 ") + self + ".";
@@ -4214,7 +4228,7 @@ public class EngineService {
 		es.done.put(key, life.getCurrentAge());
 		if (freeUni(life)) {
 			if (first) {
-				String t = (grad ? "대학원" : "대학") + " 등록금은 없었다. 나라에서 주는 장학금을 받으며 기숙사에서 지냈다.";
+				String t = (grad ? "대학원" : "대학") + " 학비는 나라가 냈다. 기숙사에서 먹고 자며 공부했다.";
 				saveEventLog(life, life.getCurrentAge(), null, null, t);
 				addYearNote(life, t);
 			}
@@ -4229,7 +4243,7 @@ public class EngineService {
 			book(life, t.scholName, t.schol);
 		}
 		if (t.fam > 0) {
-			book(life, "부모님이 내 준 등록금", t.fam);
+			book(life, "부모님이 대 주신 학비", t.fam);
 		}
 		life.setAssets(life.getAssets() - Math.round(t.rest));
 		if (first) {
@@ -4247,51 +4261,51 @@ public class EngineService {
 		}
 	}
 
-	// ================= 반려동물 (원작 petq · petYear) =================
-	//   LIFE.OWNS 에 "PET-종류-이름-들인나이-수명" 한 개 (DB 구조 그대로) · 종류 d 강아지 / c 고양이
-	//   수명: 강아지 10~15년, 고양이 12~18년 (원작 PET_LIFE) · 이름은 나라별 흔한 이름
-	//   돌봄 비용: 그 나라 중위 소득 × (강아지 3% · 고양이 2%) × (고소득국 1, 그 외 0.6) (원작 petCost), 18세부터 내가 냄
+	// ================= 반려동물 =================
+	//   LIFE.OWNS 에 "PET-종류-이름-들인나이-수명" 한 개 (DB 구조 그대로)
+	//   수명 (12/11, 수의학 안내서의 흔한 범위): 강아지 10~14년, 고양이 13~17년 · 이름은 나라별 흔한 이름
+	//   돌봄 비용 (12/11): KB 2023 한국 반려동물 보고서 - 월 양육비 15.4만 원 + 치료비 2년 78.7만 원 ≈ 한 해 220만 원
+	//     → 한국 중위 소득의 약 7% (강아지), 고양이는 그 0.8배쯤 / 고소득국이 아니면 동물병원·사료 씀씀이가 작아 절반, 18세부터 내가 냄
 	private static final Map<String, String[]> PET_NAMES = Map.of(
 			"KOR", new String[] { "보리", "콩이", "초코", "두부", "누리" },
 			"JPN", new String[] { "하나", "모모", "소라", "무기", "코코" },
 			"CHN", new String[] { "더우더우", "추추", "마오마오", "화화" },
 			"_", new String[] { "루나", "코코", "밀로", "벨라", "맥스" });
 
-	// 그 나라에서 개·고양이를 키우는 집 비율 (원작 petOwn 대략값: 고소득국 높고 남아시아 낮음)
+	// 그 나라에서 개·고양이를 키우는 집 비율 (12/11): 한국 2022년 25.7% (KB 2023 보고서)를 고소득국 기준으로,
+	//   중앙아시아는 마당 있는 집이 많아 조금 높게, 남아시아·중동은 집 안에서 키우는 문화가 드물어 낮게 (어림값)
 	private double petOwnRate(LifeDTO life) {
 		String g = groupOf(life.getCurrentCountry(), yearStat(life));
 		switch (g) {
-		case "hi": return 0.45;
-		case "eca": return 0.35;
-		case "sa": return 0.08;
-		case "mena": return 0.12;
-		default: return 0.22;
+		case "hi": return 0.28;
+		case "eca": return 0.33;
+		case "sa": return 0.07;
+		case "mena": return 0.1;
+		default: return 0.2;
 		}
 	}
 
-	// 원작 PET_LIFE · PET_COSTK · PET_SM (종류: d 강아지 · c 고양이 · h 햄스터 · r 토끼 · b 앵무새 · f 물고기)
-	private static final Map<String, int[]> PET_LIFE = Map.of("d", new int[] { 10, 15 }, "c", new int[] { 12, 18 },
-			"h", new int[] { 2, 3 }, "r", new int[] { 8, 12 }, "b", new int[] { 6, 12 }, "f", new int[] { 4, 9 });
-	private static final Map<String, Double> PET_COSTK = Map.of("d", 0.03, "c", 0.02, "h", 0.006, "r", 0.01, "b", 0.008, "f", 0.008);
+	// 종류별 수명 범위 · 한 해 비용 비율 (종류: d 강아지 · c 고양이 · h 햄스터 · r 토끼 · b 앵무새 · f 물고기)
+	//   수명은 흔히 알려진 범위 (햄스터 2~3 · 토끼 8~12 · 잉꼬류 5~10 · 금붕어 5~10년)
+	private static final Map<String, int[]> PET_LIFE = Map.of("d", new int[] { 10, 14 }, "c", new int[] { 13, 17 },
+			"h", new int[] { 2, 3 }, "r", new int[] { 8, 12 }, "b", new int[] { 5, 10 }, "f", new int[] { 5, 10 });
+	private static final Map<String, Double> PET_COSTK = Map.of("d", 0.07, "c", 0.055, "h", 0.008, "r", 0.015, "b", 0.01, "f", 0.01);
 	private static final Map<String, String> PET_WORD = Map.of("d", "강아지", "c", "고양이", "h", "햄스터", "r", "토끼", "b", "앵무새", "f", "물고기");
 
-	// 그 나라에서 흔한 작은 동물 하나 (원작 PET_SM: 권역별 비율)
+	// 그 나라에서 흔한 작은 동물 하나 (12/11 어림값): 남아시아·중동은 새, 그 밖은 물고기가 가장 흔함
 	private String petSmallKind(LifeDTO life) {
 		String g = groupOf(life.getCurrentCountry(), yearStat(life));
 		String[] k;
 		double[] w;
 		if ("sa".equals(g) || "mena".equals(g)) {
 			k = new String[] { "b", "f", "r" };
-			w = new double[] { 0.55, 0.3, 0.15 };
-		} else if ("hi".equals(g)) {
+			w = new double[] { 0.5, 0.35, 0.15 };
+		} else if ("hi".equals(g) || "eca".equals(g)) {
 			k = new String[] { "f", "h", "b", "r" };
-			w = new double[] { 0.4, 0.25, 0.2, 0.15 };
-		} else if ("eca".equals(g)) {
-			k = new String[] { "f", "h", "b", "r" };
-			w = new double[] { 0.35, 0.25, 0.25, 0.15 };
+			w = new double[] { 0.35, 0.3, 0.2, 0.15 };
 		} else {
 			k = new String[] { "f", "b", "h", "r" };
-			w = new double[] { 0.45, 0.25, 0.2, 0.1 };
+			w = new double[] { 0.5, 0.25, 0.15, 0.1 };
 		}
 		double x = random.nextDouble(), sum = 0;
 		for (int i = 0; i < k.length; i++) {
@@ -4303,17 +4317,17 @@ public class EngineService {
 		return k[0];
 	}
 
-	// 한 해 돌봄 비용 (원작 petCost): 중위 소득 × 종류별 비율 × (고소득국 1, 그 외 0.6)
+	// 한 해 돌봄 비용: 중위 소득 × 종류별 비율 × (고소득국 1, 그 외 0.5)
 	private double petCost(LifeDTO life, String kind) {
 		CountryStatDTO stat = yearStat(life);
-		double c = medIncome(life.getCurrentCountry(), stat) * PET_COSTK.getOrDefault(kind, 0.02)
-				* ("hi".equals(groupOf(life.getCurrentCountry(), stat)) ? 1 : 0.6);
+		double c = medIncome(life.getCurrentCountry(), stat) * PET_COSTK.getOrDefault(kind, 0.03)
+				* ("hi".equals(groupOf(life.getCurrentCountry(), stat)) ? 1 : 0.5);
 		// 한 해 비용 최소 (한국 체감): 개 20만 · 고양이 15만 · 작은 동물 5만 (가난한 나라에서 '한 해 약 4,500원'이 나왔음)
 		int floor = "d".equals(kind) ? 200000 : "c".equals(kind) ? 150000 : 50000;
 		return Math.max(c, Math.ceil(floor / krwPerUsd(stat)));
 	}
 
-	// 이름 다듬기 (원작 petNameClean): 12자까지, OWNS 구분자(쉼표·하이픈)와 따옴표·꺾쇠 빼고
+	// 이름 다듬기: 12자까지, OWNS 구분자(쉼표·하이픈)와 따옴표·꺾쇠 빼고
 	private static String petNameClean(String n) {
 		if (n == null) {
 			return "";
@@ -4327,7 +4341,7 @@ public class EngineService {
 		return EngineChoice.eul(w);
 	}
 
-	// 들이기 (원작 petAdopt): 적은 이름이 없으면 그 나라 흔한 이름, 수명은 종류별 범위에서 하나 (언제 떠날지는 미리 알 수 없음)
+	// 들이기: 적은 이름이 없으면 그 나라 흔한 이름, 수명은 종류별 범위에서 하나 (언제 떠날지는 미리 알 수 없음)
 	private String petAdopt(LifeDTO life, String kind, int age, String typed) {
 		java.util.LinkedHashSet<String> owns = ownSet(life);
 		owns.removeIf(x -> x.startsWith("PET-"));
@@ -4363,7 +4377,7 @@ public class EngineService {
 		return null;
 	}
 
-	// 해마다: 돌봄 비용 · 작은 기쁨, 수명이 다하면 떠나보냄 (원작 petYear · petGone)
+	// 해마다: 돌봄 비용 · 작은 기쁨, 수명이 다하면 떠나보냄
 	private void petYear(LifeDTO life, CountryStatDTO stat) {
 		String[] p = petOf(life);
 		if (p == null || !"PLAYING".equals(life.getStatus())) {
@@ -4378,13 +4392,13 @@ public class EngineService {
 			life.setOwns(String.join(",", owns));
 			life.setHappiness(life.getHappiness() - 7);
 			life.setRelation(life.getRelation() - 1);
-			String t = iga(p[0]) + " " + years + "살로 무지개다리를 건넜다. 함께한 " + kindWord + "의 빈자리가 오래 남았다.";
+			String t = iga(p[0]) + " " + years + "살에 세상을 떠났다. 곁을 지킨 " + kindWord + "의 빈자리가 오래 남았다.";
 			saveEventLog(life, age, null, null, t);
 			addYearNote(life, t);
 			return;
 		}
 		boolean big = "d".equals(p[1]) || "c".equals(p[1]);
-		life.setHappiness(life.getHappiness() + (big ? 0.6 : 0.35)); // 원작 petYear
+		life.setHappiness(life.getHappiness() + (big ? 0.5 : 0.3)); // 함께 사는 작은 기쁨 (개·고양이가 조금 더)
 		life.setRelation(life.getRelation() + (big ? 0.3 : 0.1));
 		if (age >= 18 && (life.getIncome() > 0 || life.getAssets() > 0)) {
 			double cost = petCost(life, p[1]);
@@ -4414,7 +4428,7 @@ public class EngineService {
 		return w + (jong == 0 || jong == 8 ? "로" : "으로");
 	}
 
-	// 잠시 멈춤에 적은 한 줄 (원작 reflect): 200자까지, 따옴표로 감싸 인생 기록에 남김 (DB 구조 그대로, LIFE_EVENT_LOG 한 줄)
+	// 잠시 멈춤에 적은 한 줄: 200자까지, 따옴표로 감싸 인생 기록에 남김 (DB 구조 그대로, LIFE_EVENT_LOG 한 줄)
 	//   atAge: 화면이 보고 있는 나이 (서버 나이와 한 살 차이까지만, 없으면 지금 나이)
 	// 금칙어가 들어 있는지 (띄어쓰기·대소문자 무시, 마을 채팅·추모관과 같은 기준) - 끝난 인생은 공유 링크로 남에게도 보여서 (11/30)
 	//   목록은 10초 동안 서버 메모리에 보관 (관리자가 추가·삭제하면 10초 안에 반영)
@@ -4548,7 +4562,7 @@ public class EngineService {
 				w = industry;
 			}
 			w = w * (1 + 0.5 * life.getPrepScore() * (job.getIncomeRate() - 1));
-			// 전공에 맞는 일은 4배 잘 들어옴 (원작 major: 전공이 일자리를 정함)
+			// 전공에 맞는 일은 4배 잘 들어옴 (전공이 일자리를 정함)
 			String mj = engState(life).major;
 			if (mj != null && MAJOR_JOB.containsKey(mj) && job.getJobName() != null && job.getJobName().matches(MAJOR_JOB.get(mj))) {
 				w = w * 4;
@@ -4583,7 +4597,7 @@ public class EngineService {
 		return offers;
 	}
 
-	// 1년 소득·재산 처리 (원작 finances 기준, 단순화)
+	// 1년 소득·재산 처리
 	private static final double DEBT_RATE = 0.06; // 빚 이자 (연)
 	private static final double DEBT_INTEREST_CAP = 10; // 빚 이자는 중위 소득 10년치까지만 붙음 (11/30 동현님: 이자가 끝없이 불어 소득 175년치 빚이 된 인생)
 
@@ -4597,7 +4611,7 @@ public class EngineService {
 		double gdp = gdpOf(stat);
 		String cc = life.getCurrentCountry();
 		double med = medIncome(cc, stat); // 그 나라 중위 소득
-		double minLive = med * 0.3; // 최소 생활비 (원작 c)
+		double minLive = med * 0.3; // 최소 생활비
 		int age = life.getCurrentAge();
 		String focus = life.getFocusCode();
 
@@ -4610,14 +4624,14 @@ public class EngineService {
 		double income = 0;
 		boolean retired = "RETIRED".equals(life.getJobStatus());
 		if ("EMPLOYED".equals(life.getJobStatus())) {
-			// 소득 = 1인당 GDP × 소득 배율 × 랜덤(±20%), 일에 몰두하면 ×1.1 (원작)
+			// 소득 = 1인당 GDP × 소득 배율 × 랜덤(±20%), 일에 몰두하면 ×1.1
 			income = jobPay(gdp, life.getIncomeRate(), cc, stat) * (0.8 + random.nextDouble() * 0.4);
 			if ("WORK".equals(focus)) {
 				income = income * 1.1;
 			}
 
 			// 소득 배율 상승: 근속 10년까지 +1.5%, 20년까지 +0.7%, 그 후 +0.1%, 55세 이후 -0.4%
-			//   일에 몰두 +1.2%p, 자기계발 +0.6%p (원작)
+			//   일에 몰두 +1.2%p, 자기계발 +0.6%p
 			int y = life.getJobYears();
 			double up = y < 10 ? 1.5 : y < 20 ? 0.7 : 0.1;
 			if (age >= 55) {
@@ -4637,7 +4651,7 @@ public class EngineService {
 		}
 		life.setIncome(Math.round(income));
 
-		// 18세 미만·학생은 집에서 돌봐 줌 (생활비·저축 없음), 대학·대학원생은 학비만 (원작 학비·부모 도움·학자금 대출)
+		// 18세 미만·학생은 집에서 돌봐 줌 (생활비·저축 없음), 대학·대학원생은 학비만 (학비·부모 도움·학자금 대출)
 		if (age < 18 || "ENROLLED".equals(life.getSchoolStatus())) {
 			if ("ENROLLED".equals(life.getSchoolStatus()) && ("UNI".equals(life.getEduLevel()) || "GRAD".equals(life.getEduLevel()))) {
 				uniFees(life, stat, med);
@@ -4650,7 +4664,7 @@ public class EngineService {
 			// 수감 중: 먹고 자는 건 교도소에서, 벌이도 생활비도 없음 → 배우자 벌이에서 남긴 돈과 빚 이자만
 			if ("Y".equals(life.getMarriedYn()) && age < retireAge(life, stat)) {
 				change = med * saveRate(med, med) * 0.7;
-				book(life, "배우자 벌이에서 남긴 돈", change);
+				book(life, "배우자 수입에서 모은 돈", change);
 			}
 			if (life.getAssets() + change < 0) {
 				double interest = debtInterest(life.getAssets() + change, med);
@@ -4663,7 +4677,7 @@ public class EngineService {
 		if (income > 0) {
 			double sr = saveRate(income, med);
 			if (retired) {
-				// 연금에서 남기는 돈: 저축률(최대 3%) + 연금이 넉넉하면 남는 몫 (원작 retKeep)
+				// 연금에서 남기는 돈: 저축률(최대 3%) + 연금이 넉넉하면 남는 몫
 				double e = income / med;
 				double keep = e > 1.5 ? clamp(1 - (1.5 + 0.25 * (e - 1.5)) / e, 0, 0.65) : 0;
 				change = income * (Math.min(sr, 0.03) + keep);
@@ -4671,7 +4685,7 @@ public class EngineService {
 			} else {
 				change = income * sr; // 번 돈에서 남긴 돈
 				book(life, "벌이에서 남긴 돈", change);
-				// 아이 키우는 비용 (원작 kidK): 자녀 1명당 소득 × (3% + 저축률 10% 넘는 만큼 × 0.2)
+				// 아이 키우는 비용: 자녀 1명당 소득 × (3% + 저축률 10% 넘는 만큼 × 0.2)
 				//   자녀 나이는 저장하지 않아서 55세 전까지 키운다고 봄
 				if (age < 55 && life.getChildCount() > 0) {
 					double kid = life.getChildCount() * income * (0.03 + 0.2 * Math.max(0, sr - 0.1));
@@ -4683,9 +4697,9 @@ public class EngineService {
 				if ("Y".equals(life.getMarriedYn()) && age < retireAge(life, stat) && !(bs.spOffUntil != null && age <= bs.spOffUntil)) {
 					double sp = med * saveRate(med, med) * 0.85;
 					change += sp;
-					book(life, "배우자 벌이에서 남긴 돈", sp);
+					book(life, "배우자 수입에서 모은 돈", sp);
 				}
-				// 자기계발: 배움에 소득의 2% (원작)
+				// 자기계발: 배움에 소득의 2%
 				if ("SELF_DEV".equals(focus)) {
 					change -= income * 0.02;
 					book(life, "자기계발 비용", -income * 0.02);
@@ -4702,7 +4716,7 @@ public class EngineService {
 				}
 			}
 		} else {
-			// 벌이 없음 (원작 finances): 사는 형편에 따라 생활비가 다름
+			// 벌이 없음: 사는 형편에 따라 생활비가 다름
 			String g = groupOf(cc, stat);
 			boolean married = "Y".equals(life.getMarriedYn());
 			// 부모 집: 30세 전·미혼·부모 생존 → 생활비 ×0.3
@@ -4719,7 +4733,7 @@ public class EngineService {
 				// 배우자 벌이에서 남긴 돈 × 0.7 - 양육비 - 모아 둔 돈에서 2%
 				double psr = saveRate(med, med);
 				change = med * psr * 0.7;
-				book(life, "배우자 벌이에서 남긴 돈", change);
+				book(life, "배우자 수입에서 모은 돈", change);
 				if (age < 55 && life.getChildCount() > 0) {
 					double kid = life.getChildCount() * med * (0.03 + 0.2 * Math.max(0, psr - 0.1));
 					change -= kid;
@@ -4758,7 +4772,7 @@ public class EngineService {
 					book(life, "가족이 맡아 준 생활비", change - before);
 				}
 			}
-			// 60세 이상은 자녀가 보내 주는 돈 (원작: 자녀 최대 2명 × 중위 소득 × 12%, 관계 40 이하면 절반)
+			// 60세 이상은 자녀가 보내 주는 돈 (자녀 최대 2명 × 중위 소득 × 12%, 관계 40 이하면 절반)
 			if (age >= 60 && life.getChildCount() > 0) {
 				double kidSend = Math.min(2, life.getChildCount()) * med * 0.12 * (life.getRelation() > 40 ? 1 : 0.5);
 				change += kidSend;
@@ -4766,7 +4780,7 @@ public class EngineService {
 			}
 		}
 
-		// 빚 이자: 빚(마이너스 재산)에 연 6%, 중위 소득 10년치까지만 (원작은 대출마다 따로 계산 - 우리는 빚 전체에 한 번에)
+		// 빚 이자: 빚(마이너스 재산)에 연 6%, 중위 소득 10년치까지만 (대출마다 따로 계산하지 않고 빚 전체에 한 번에)
 		if (life.getAssets() + change < 0) {
 			double interest = debtInterest(life.getAssets() + change, med);
 			change += interest;
@@ -4802,7 +4816,7 @@ public class EngineService {
 				life.setPendingEventId(e.getEventId());
 				life.setNeedChoice(true);
 				if (isProposal(e) && !"Y".equals(life.getMarriedYn())) {
-					e.setLogText(e.getLogText() + " " + candLine(life, yearStat(life), true)); // 원작 wedtalk: 상대의 나이·일·형편·돈
+					e.setLogText(e.getLogText() + " " + candLine(life, yearStat(life), true)); // 상대의 나이·일·형편·돈
 				}
 				life.setPendingEvent(e);
 				life.setChoiceCosts(cs);
@@ -4844,22 +4858,23 @@ public class EngineService {
 
 	private static final java.util.regex.Pattern FAMILY_WORD = java.util.regex.Pattern.compile("아버지|어머니|부모|배우자|남편|아내|형|누나|언니|오빠");
 
-	// ================= 수저별 부모님 도움 (원작 famCanHelp · richGiftYear · homeHelp · ESTATE, 11/23) =================
+	// ================= 수저별 부모님 도움 (11/23) =================
 	//   ① 첫 직장 살림 밑천: 30세 전 첫 일자리, 동수저 이상 → 형편 위치 소득 × 15% × (형편−1)
 	//   ② 학창 시절 빚 갚아 줌: 32세 전·빚이 있고·대학을 다녔고·금수저 이상 → 해마다 금 25% · 다이아 50% 확률, 한 번
 	//      (갚아 주는 돈: 중위 소득 × 금 0.6 · 다이아 1.5까지)
 	//   ③ 일자리를 찾는 동안 생활비: 35세 전·미혼·금수저 이상 → 중위 소득 × famShare × 0.6 (아주 부유하면 ×1)
-	//   ④ 아주 부유한 집 (원작 rich): 다이아수저 가운데 5% (그중 10%는 더 부유) →
+	//   ④ 아주 부유한 집: 다이아수저 가운데 5% (그중 10%는 더 부유) →
 	//      18~25세 해마다 중위 소득 × 0.35 (더 부유 1.3), 28~45세에 한 번 재산 일부를 미리 물려줌 (해마다 12%)
 	//   ⑤ 집 살 때 도움: 45세 전·은수저 이상·한 번 → 중위 소득 × (형편−2) × (동아시아 1.5 · 그 밖 0.5)
-	//   ⑥ 부모님이 돌아가시면 남긴 재산 (원작 ESTATE): 중위 소득 × {0, 0.5, 1.5, 4, 8, 18}[형편] (+ 은수저 이상은 부모님 집)
+	//   ⑥ 부모님이 돌아가시면 남긴 재산 (12/11 우리 식): 중위 소득 × 0.5 × e^(0.88×(형편−1)) - 형편 한 칸마다 약 2.4배
+	//      (흙 0.5 · 동 1.2 · 은 2.9 · 금 7.1 · 다이아 17배, 가계 순자산은 소득보다 훨씬 위쪽에 몰림) (+ 은수저 이상은 부모님 집)
 	//      × 0.5~1.5 ÷ (1 + 0.8 × 형제자매 수(최대 4)), 흙·동수저는 장례를 치르고 나면 거의 남지 않음
-	private static final double[] ESTATE = { 0, 0.5, 1.5, 4, 8, 18 };
+	private static final double[] ESTATE = { 0, 0.5, 1.2, 2.9, 7.1, 17 };
 	private static final double[] PHOME_K = { 0, 0.5, 0.65, 0.8, 1, 1.4 };
 	private static final java.util.Set<String> HOME_HELP_CC = java.util.Set.of("CHN", "KOR", "JPN", "TWN", "HKG", "SGP", "VNM");
 	private static final Map<String, Double> EST_TAX = Map.of("KOR", 0.35, "JPN", 0.35, "TWN", 0.1, "PHL", 0.06, "THA", 0.05);
 
-	// 아주 부유한 집 (원작 S.flags.rich): 0 아님, 1 부유, 2 더 부유 - 다이아수저로 태어난 사람의 5%
+	// 아주 부유한 집: 0 아님, 1 부유, 2 더 부유 - 다이아수저로 태어난 사람의 5%
 	private static int richLevel(LifeDTO life) {
 		if (originOf(life) < 5) {
 			return 0;
@@ -4871,7 +4886,7 @@ public class EngineService {
 		return r.nextDouble() < 0.1 ? 2 : 1;
 	}
 
-	// 그 나라 소득 분포에서 p 위치의 소득 (원작 incomeAt)
+	// 그 나라 소득 분포에서 p 위치의 소득
 	private double incomeAt(String cc, CountryStatDTO stat, double p) {
 		double sg = sigmaOf(cc, stat);
 		return gdpOf(stat) * 0.9 * Math.exp(sg * invNorm(clamp(p, 0.01, 0.99)) - sg * sg / 2);
@@ -4920,7 +4935,7 @@ public class EngineService {
 				&& random.nextDouble() < (q == 5 ? 0.5 : 0.25)) {
 			double pay = Math.min(-life.getAssets(), med * (q == 5 ? 1.5 : 0.6));
 			life.setAssets(life.getAssets() + Math.round(pay));
-			book(life, "부모님이 갚아 준 빚", pay);
+			book(life, "부모님이 대신 갚은 빚", pay);
 			s.done.put("PAR_DEBT", age);
 			parentNote(life, "부모님이 학창 시절의 빚 " + won(life, pay) + "을 갚아 주셨다.");
 		}
@@ -4928,7 +4943,7 @@ public class EngineService {
 		if (!student && !married && age < 35 && age >= 18 && q >= 4 && "UNEMPLOYED".equals(life.getJobStatus())) {
 			double a = med * famShare(q, life.getCurrentCountry()) * (rich > 0 ? 1 : 0.6) * 0.3; // 한 해 생활비 몫 (12/11 famShare, 최소 생활비 = 중위 30%)
 			life.setAssets(life.getAssets() + Math.round(a));
-			book(life, "부모님이 보내 준 생활비", a);
+			book(life, "부모님이 부쳐 준 생활비", a);
 			if (!s.done.containsKey("PAR_LIVE")) {
 				s.done.put("PAR_LIVE", age);
 				parentNote(life, "일자리를 찾는 동안 부모님이 생활비를 보내 주셨다.");
@@ -4938,10 +4953,10 @@ public class EngineService {
 		if (rich > 0 && age >= 18 && age <= 25) {
 			double a = med * (rich == 2 ? 1.3 : 0.35);
 			life.setAssets(life.getAssets() + Math.round(a));
-			book(life, "부모님이 보태 준 살림 밑천", a);
+			book(life, "부모님이 마련해 준 첫 살림 자금", a);
 			if (!s.done.containsKey("PAR_RICH")) {
 				s.done.put("PAR_RICH", age);
-				parentNote(life, "부모님이 스물다섯이 될 때까지 해마다 " + won(life, a) + "씩 보내 주시기로 했다.");
+				parentNote(life, "부모님이 스물다섯이 될 때까지 해마다 " + won(life, a) + "씩 부쳐 주시겠다고 했다.");
 			}
 		}
 		if (rich > 0 && age >= 28 && age <= 45 && !s.done.containsKey("PAR_GIFT") && random.nextDouble() < 0.12) {
@@ -4949,9 +4964,9 @@ public class EngineService {
 			double gift = med * (rich == 2 ? 300 : 60) * 0.15 * (0.6 + 0.6 * random.nextDouble()) / (1 + Math.min(6, sib));
 			double tax = gift * EST_TAX.getOrDefault(life.getCurrentCountry(), 0.0);
 			life.setAssets(life.getAssets() + Math.round(gift - tax));
-			book(life, "부모님이 미리 물려준 재산", gift - tax);
+			book(life, "부모님이 일찍 넘겨주신 재산", gift - tax);
 			s.done.put("PAR_GIFT", age);
-			parentNote(life, "부모님이 재산의 일부를 미리 물려주셨다. (+" + won(life, gift - tax) + ")"
+			parentNote(life, "부모님이 살아 계실 때 재산을 조금 떼어 주셨다. (+" + won(life, gift - tax) + ")"
 					+ (tax > 0 ? " 증여세로 " + won(life, tax) + "을 냈다." : ""));
 		}
 	}
@@ -4985,13 +5000,13 @@ public class EngineService {
 		}
 		boolean urban = "Y".equals(life.getIsUrban());
 		double o = med * ESTATE[q] * (urban ? 1 : 0.6);
-		double home = med * ("hi".equals(groupOf(life.getCurrentCountry(), stat)) ? 5.5 : 5) * (urban ? 1.4 : 0.7) * PHOME_K[q];
+		double home = med * 5.2 * ("hi".equals(groupOf(life.getCurrentCountry(), stat)) ? 1.1 : 1) * (urban ? 1.38 : 0.64) * PHOME_K[q];
 		int sib = famSeed(life, stat).siblingGap.length;
 		double share = (home + o * 0.4) * (0.5 + random.nextDouble()) / (1 + 0.8 * Math.min(4, sib));
 		double tax = share > med * 10 ? (share - med * 10) * EST_TAX.getOrDefault(life.getCurrentCountry(), 0.0) : 0;
 		double got = share - tax;
 		life.setAssets(life.getAssets() + Math.round(got));
-		book(life, "부모님이 남긴 재산", got);
+		book(life, "부모님이 남기고 간 재산", got);
 		String t = "부모님이 남긴 재산 가운데 " + (sib > 0 ? "형제자매와 나누고 " : "") + "내 몫으로 " + won(life, got) + "을 물려받았다."
 				+ (tax > 0 ? " 상속세로 " + won(life, tax) + "을 냈다." : "");
 		EngState es = engState(life);
@@ -4999,7 +5014,7 @@ public class EngineService {
 		es.estateAmt = Math.round(got);
 	}
 
-	// ================= 만난 사람 · 결혼 상대 (원작 partner · wedtalk, 11/23) =================
+	// ================= 만난 사람 · 결혼 상대 =================
 	//   윤아님 '새로운 만남' 이벤트가 나올 때마다 새 사람 (k번째 만남, 인생 번호와 k로 늘 같게)
 	//   이름·나이·성격·하는 일·집안 형편(내 형편 ±1)을 바로 알려 주고, '청혼' 창에는 모아 둔 돈·빚까지
 	//   결혼하면 그 사람이 배우자 (가족과 삶 · 결혼 상대 소개 줄 · 배우자 소득이 모두 같은 사람)
@@ -5078,8 +5093,8 @@ public class EngineService {
 		if (proposal) {
 			double sv = candSaved(c, medIncome(life.getCurrentCountry(), stat), sa);
 			double med = medIncome(life.getCurrentCountry(), stat);
-			t += Math.abs(sv) < med * 0.05 ? " 모아 둔 돈도 빚도 거의 없다."
-					: sv > 0 ? " 모아 둔 돈은 약 " + won(life, sv) + "." : " 학자금이나 할부 같은 빚이 약 " + won(life, -sv) + " 있다.";
+			t += Math.abs(sv) < med * 0.05 ? " 저축도 빚도 이렇다 할 게 없다."
+					: sv > 0 ? " 모아 둔 돈은 약 " + won(life, sv) + "." : " 학자금·할부 등 갚을 돈이 약 " + won(life, -sv) + " 있다.";
 		}
 		return t;
 	}
@@ -5262,8 +5277,8 @@ public class EngineService {
 		if ("ENROLLED".equals(life.getSchoolStatus()) && h.getEduStopAdd() != null
 				&& random.nextDouble() < h.getEduStopAdd() * k) {
 			life.setSchoolStatus("DROPPED");
-			life.setDropReason(why + " 때문에 학교를 그만둠");
-			saveEventLog(life, age, null, null, why + " 때문에 학교를 그만두었다.");
+			life.setDropReason(why + " 탓에 학업 중단");
+			saveEventLog(life, age, null, null, why + " 탓에 학교를 떠났다.");
 		}
 	}
 
@@ -5398,7 +5413,7 @@ public class EngineService {
 			birthCost(life, age);
 		}
 
-		// 돈이 오갔으면 기록 끝에 한국 체감 금액 (원작처럼 "(−40만 원)")
+		// 돈이 오갔으면 기록 끝에 한국 체감 금액 ("(−40만 원)" 꼴)
 		//   부모님이 남긴 재산은 따로 뒤에 붙임 (장례비와 섞이지 않게, 별세 문장 뒤에 오게)
 		long moved = life.getAssets() - before - es0.estateAmt;
 		// 한국 체감 1만 원도 안 되는 움직임은 금액을 적지 않음 (코로나 −2,900원 같은 어색한 숫자)
@@ -5488,7 +5503,11 @@ public class EngineService {
 		return chooseEvent(life, choiceId, null);
 	}
 
-	// name: 반려동물 이름처럼 창에서 적은 한 줄 (원작 petNameAsk, 없으면 null)
+	// name: 반려동물 이름처럼 창에서 적은 한 줄 (없으면 null)
+	// @Transactional (12/12): 컨트롤러는 이 메서드를 바로 부름. 예전엔 위 2개짜리에만 붙어 있어서 트랜잭션이 없었음
+	//   → 잠금(lockPending)이 고르는 동안 유지되지 않고, 중간에 에러가 나면 기록만 남고 인생은 그대로라
+	//     같은 선택이 두 번 기록되거나(결혼식 두 번) 다음 해와 엇갈려 나이가 되돌아가는 문제가 생겼음
+	@Transactional
 	public LifeDTO chooseEvent(LifeDTO life, int choiceId, String name) {
 		if (choiceId < 0) {
 			return chooseEngine(life, choiceId, name); // 엔진 선택지 (C06-4, 음수 번호)
@@ -5541,14 +5560,14 @@ public class EngineService {
 			if (!cost.isOk()) {
 				return null;
 			}
-			// 가게는 고른 해에 바로 성패가 갈리지 않음 (원작 bizStart): 문을 열어 자영업 사장이 되고,
+			// 가게는 고른 해에 바로 성패가 갈리지 않음: 문을 열어 자영업 사장이 되고,
 			//   잘될지 접을지는 몇 해에 걸쳐 jobStep(bizYear)에서 정해짐. 윤아님 결과의 성공·실패(소득·재산 변화)는 쓰지 않음
-			//   드는 돈 가운데 40%는 인테리어·권리금처럼 못 돌려받는 돈 (나머지는 가게 살림으로 남음, 원작 사업체 가치)
+			//   드는 돈 가운데 40%는 인테리어·권리금처럼 못 돌려받는 돈 (나머지는 가게 살림으로 남음)
 			openBiz = true;
 			moneyChange = -Math.round(cost.getCost() * 0.4) - cost.getInterest();
 			r.setEffWealthRate(0);
 			r.setEffIncomeRate(0);
-			// 윤아님 결과의 성공·실패 능력치도 쓰지 않음: 문을 연 설렘만 (원작 bizStart eff h +4)
+			// 윤아님 결과의 성공·실패 능력치도 쓰지 않음: 문을 연 설렘만 (행복 +4)
 			r.setEffHealth(0);
 			r.setEffHappiness(4);
 			r.setEffKnowledge(0);
@@ -5919,7 +5938,7 @@ public class EngineService {
 	}
 
 	// ================= C09 큰돈 드는 선택지 (집·땅·가게·투자) =================
-	// 원작: 집값 = 중위 소득 × 5 (도시 ×1.4, 시골 ×0.7), 대출은 집값의 80%까지 (계약금 20%는 내 돈)
+	// 집값 = basePrice (중위 소득 × 5.2, 도시 ×1.38 · 시골 ×0.64), 대출은 집값의 80%까지 (계약금 20%는 내 돈)
 	//       가게 = 중위 소득 × 1.5, 주식 = 모아 둔 돈의 일부 (빚으로는 못 함)
 	// 내 돈(재산)이 모자라면: 대출이 되는 것은 대출 + 이자, 안 되면 고를 수 없음
 	private static final java.util.regex.Pattern NOT_DO = java.util.regex.Pattern.compile("않|안 |미룬|미루|포기|거절|그대로|계속|다음에|그만두");
@@ -5959,7 +5978,7 @@ public class EngineService {
 		double rate; // 대출 이자 (갚는 동안 모두 합친 비율)
 		String label;
 		if ("HOUSE".equals(kind)) {
-			cost = med * 5 * ("Y".equals(life.getIsUrban()) ? 1.4 : 0.7);
+			cost = basePrice(med, life);
 			down = 0.2;
 			rate = 0.25;
 			label = "집·땅값";
@@ -5980,7 +5999,7 @@ public class EngineService {
 		d.setLabel(label);
 		d.setCost(Math.round(cost));
 		d.setMine(Math.round(cash));
-		// 대출은 신용 한도 안에서만 (원작 creditLimit): 이미 빚이 많거나 벌이가 없으면 못 빌림
+		// 대출은 신용 한도 안에서만: 이미 빚이 많거나 벌이가 없으면 못 빌림
 		//   집은 집을 담보로 빌리지만, 갚을 벌이가 있어야 함 (빚 합계가 벌이의 5배까지)
 		double room = "HOUSE".equals(kind)
 				? Math.max(0, Math.max(life.getIncome(), spouseIncomeOf(life)) * 5 - Math.max(0, -life.getAssets()))
@@ -6158,7 +6177,7 @@ public class EngineService {
 		book(life, label, -pay);
 	}
 
-	// ================= 수감·범죄 기록 (윤아님 '위험한 제안', 원작 goPrison · recW, 11/23) =================
+	// ================= 수감·범죄 기록 (윤아님 '위험한 제안', 11/23) =================
 	//   OWNS 에 PRI-들어간 나이-형기 (마지막 한 번만): 그 나이부터 형기만큼의 해를 교도소에서 보냄
 	//   들어가면 일·학교 중단, 엔진 선택지·취업 제안 없음 (윤아님 rollYear 도 PRISON 이면 이벤트 없음)
 	private static final String PRISON_DROP = "수감으로 학교를 그만둠";
@@ -6182,7 +6201,7 @@ public class EngineService {
 		return null;
 	}
 
-	// 윤아님 EventResultDTO.prisonYears (1~4, 11/23 추가), 값이 없으면 원작 기본 2년
+	// 윤아님 EventResultDTO.prisonYears (1~4, 11/23 추가), 값이 없으면 기본 2년
 	private static int prisonYearsOf(EventResultDTO e) {
 		Object v = e.getPrisonYears();
 		if (v instanceof Number && ((Number) v).intValue() > 0) {
@@ -6216,11 +6235,11 @@ public class EngineService {
 		return note;
 	}
 
-	// 수감 중 한 해 (원작: 건강 −3 · 행복 −6 · 관계 −4)
+	// 수감 중 한 해 (12/11 우리 값): 건강 −2.5 · 행복 −5 · 관계 −4.5 (바깥 사람들과 멀어지는 게 가장 큼)
 	private void prisonYear(LifeDTO life) {
-		life.setHealth(life.getHealth() - 3);
-		life.setHappiness(life.getHappiness() - 6);
-		life.setRelation(life.getRelation() - 4);
+		life.setHealth(life.getHealth() - 2.5);
+		life.setHappiness(life.getHappiness() - 5);
+		life.setRelation(life.getRelation() - 4.5);
 	}
 
 	// 범죄 기록 무게 (12/11 독자 설계): 수감 중 · 출소 뒤 3년까지 1, 그 뒤 반감기 4년으로 줄어듦, 기록 없으면 0
@@ -6237,7 +6256,7 @@ public class EngineService {
 		return t <= 3 ? 1 : Math.pow(0.5, (t - 3) / 4.0);
 	}
 
-	// 교도소 안에서의 한 해 (원작 pr_visit · pr_novisit 갈래를 우리 말로)
+	// 교도소 안에서의 한 해 (면회가 오는 해 · 오지 않는 해)
 	private String prisonLine(LifeDTO life) {
 		List<String> c = new ArrayList<>();
 		c.add("교도소에서 또 한 해를 보냈다. 같은 시간에 일어나고 같은 시간에 잠들었다.");
@@ -6246,7 +6265,7 @@ public class EngineService {
 		boolean married = "Y".equals(life.getMarriedYn());
 		boolean family = married || !"N".equals(life.getParentAlive()) || life.getChildCount() > 0;
 		if (married) {
-			c.add("배우자가 면회를 왔다. 혼자 살림을 꾸리느라 많이 지쳐 보였다.");
+			c.add("면회실에서 배우자를 만났다. 홀로 집안을 꾸리느라 수척해진 얼굴이었다.");
 		}
 		if (family) {
 			c.add("가족이 면회를 왔다. 짧은 시간이 금방 지나갔다.");
@@ -6286,7 +6305,7 @@ public class EngineService {
 					}
 				}
 				life.setAssets(life.getAssets() + brought - wedding + help);
-				book(life, brought >= 0 ? "배우자가 가져온 돈" : "배우자의 빚", brought);
+				book(life, brought >= 0 ? "배우자가 들고 온 재산" : "배우자의 빚", brought);
 				book(life, "결혼식 비용", -wedding);
 				if (help > 0) {
 					book(life, "부모님이 보태 준 혼례 비용", help);
@@ -6304,15 +6323,15 @@ public class EngineService {
 		case "SPOUSE_DEATH":
 			life.setMarriedYn("N");
 			engState(life).wedFrozen = false;
-			payFuneral(life, 0.3, "배우자 장례비"); // 원작 중간값 −208만 원
+			payFuneral(life, 0.4, "배우자 장례비"); // 중위 소득 × 0.4 (한국이면 1,100만 원 안팎)
 			break;
 		case "PARENT_DEATH": // 부모 사망 (예전 이벤트: 두 분 모두로 처리)
 			if (!"N".equals(life.getParentAlive())) {
 				parMark(life, "M", age);
 				parMark(life, "F", age);
 				life.setParentAlive("N");
-				payFuneral(life, 0.06, "부모 장례비 나눠 냄"); // 원작 중간값 −40만 원
-				parentEstate(life); // 원작 ESTATE: 형편에 따라 남긴 재산
+				payFuneral(life, 0.08, "부모 장례비 나눠 냄"); // 형제가 나눠 내는 몫 (중위 소득 × 0.08)
+				parentEstate(life); // 형편에 따라 남긴 재산 (ESTATE)
 			}
 			break;
 		case "PARENT_DEATH_MOTHER": // 어머니만 (11/23): 한 분 장례비, 마지막 분이면 유산 + 부모 생존 N
@@ -6322,7 +6341,7 @@ public class EngineService {
 				break;
 			}
 			parMark(life, who, age);
-			payFuneral(life, 0.06, "부모 장례비 나눠 냄");
+			payFuneral(life, 0.08, "부모 장례비 나눠 냄");
 			if (parAt(ownSet(life), "M".equals(who) ? "F" : "M") >= 0) {
 				life.setParentAlive("N");
 				parentEstate(life);
@@ -6334,7 +6353,7 @@ public class EngineService {
 				for (String who : new String[] { "M", "F" }) {
 					if (parAt(ownSet(life), who) < 0) {
 						parMark(life, who, age);
-						payFuneral(life, 0.06, "부모 장례비 나눠 냄");
+						payFuneral(life, 0.08, "부모 장례비 나눠 냄");
 					}
 				}
 				life.setParentAlive("N");
@@ -6368,7 +6387,7 @@ public class EngineService {
 			break;
 		case "PRISON": // 수감: applyEvent 에서 startPrison (형기 prisonYears 가 필요해서)
 			break;
-		case "CRIME_PAY": // 위험한 제안의 대가 (원작: 약속한 큰돈은 안 들어오고 몇 주 치 벌이만) - 중위 소득 × 4~12%
+		case "CRIME_PAY": // 위험한 제안의 대가 (약속한 큰돈은 안 들어오고 몇 주 치 벌이만) - 중위 소득 × 4~12%
 			{
 				double med = medIncome(life.getCurrentCountry(), yearStat(life));
 				long pay = Math.round(med * (0.04 + random.nextDouble() * 0.08));
@@ -6400,7 +6419,7 @@ public class EngineService {
 
 	// ================= C07 사망 판정 =================
 
-	// 올해 사망 확률 (0 ~ 1) - 원작 deathParts 기준
+	// 올해 사망 확률 (0 ~ 1)
 	// 1. 그해 실제 생명표로 나이·성별 기본 확률 q (12/11, 없으면 모델 생명표)
 	// 2. 배율: 건강(기준 건강보다 낮을수록 ↑) × 경제적 위치(낮을수록 ↑) × 권역 보정
 	// 3. 확률 = 1 - (1 - q)^배율 (배율 0.25 ~ 9, 85세부터 배율 효과 줄임)
@@ -6417,8 +6436,6 @@ public class EngineService {
 
 		// 건강: e^((기준 건강 - 내 건강) × 0.03), 5세 미만 0.02, 최소 0.5
 		//   기준 건강: 15세 미만은 아이 기준 건강, 그 외 기대 건강 - 50세 이후 (나이-50)×0.08
-		//   (원작은 여기서 6을 더 빼는데, 흡연·만성질환으로 평균 건강이 6쯤 낮은 걸 맞추는 값이라
-		//    그 기능이 없는 우리 엔진에선 빼야 기대수명이 통계와 맞음 - 시뮬 확인)
 		double ref;
 		if (age < 15) {
 			ref = kidHlRef(u5Of(stat), age);
@@ -6428,7 +6445,7 @@ public class EngineService {
 		double s = Math.max(0.5, Math.exp((ref - life.getHealth()) * (age < 5 ? 0.02 : 0.03)));
 
 		// 경제적 위치: 18세 미만은 가정형편(1~5), 어른은 소득 위치×5+0.5 (0.5~5.5, 부모와 살면 집안 형편 반영)
-		// 어른 형편 효과 배율 WEALTH_MORT_K (200명 때 1.5로 올렸다가, 500명 결과에 맞춰 1.0으로 되돌림)
+		// 형편 배율은 다섯 분위 평균이 1이 되게 나눠서, 기울기를 바꿔도 나라 전체 기대수명은 그대로
 		double r = mortG(g) * (age < 18 ? 1 : WEALTH_MORT_K);
 		double level = age < 18 ? life.getWealthClass() : clamp(mortPct(life, stat) * 5 + 0.5, 0.5, 5.5);
 		double avg = 0;
@@ -6436,14 +6453,25 @@ public class EngineService {
 			avg += Math.exp(-r * (m - 3));
 		}
 		avg = avg / 5;
-		s = s * Math.exp(-r * (level - 3)) / avg / (age < 18 ? 1 : standK(g, life.getGender()));
+		// 실제 생명표는 이미 남녀가 따로라 남녀 보정은 모델 생명표일 때만
+		s = s * Math.exp(-r * (level - 3)) / avg / (age < 18 || realQ != null ? 1 : standK(g, life.getGender()));
 
 		// 85세부터는 배율 효과를 점점 줄임
 		if (age >= 85) {
 			s = Math.pow(s, clamp(1 - (age - 85) / 20.0, 0.3, 1));
 		}
+		// 나이대 보정 (12/11 시뮬 보정): 이벤트·전쟁 사망이 생명표 위에 더해지는 몫과 건강 배율의 평균 치우침을 빼서
+		//   나이대별 실제 사망 수 ÷ UN 생명표 기대 사망 수가 1에 가깝게 (인생 1만 개 시뮬로 맞춤, 1세 91.9% · 85세 37.8% · 100세 3.6% ↔ UN 91.6 · 38.8 · 3.7%)
+		s = s * AGE_CAL[ageBand(age)];
 		return 1 - Math.pow(1 - q, clamp(s, 0.25, 9));
 	}
+
+	// 나이대: 0 · 1-4 · 5-14 · 15-29 · 30-44 · 45-59 · 60-69 · 70-79 · 80-89 · 90-99 · 100+
+	private static int ageBand(int a) {
+		return a == 0 ? 0 : a < 5 ? 1 : a < 15 ? 2 : a < 30 ? 3 : a < 45 ? 4 : a < 60 ? 5 : a < 70 ? 6 : a < 80 ? 7 : a < 90 ? 8 : a < 100 ? 9 : 10;
+	}
+
+	private static final double[] AGE_CAL = { 0.91, 0.89, 0.86, 0.94, 1.07, 1.15, 1.19, 1.22, 1.22, 1.21, 1.2 };
 
 	// 사망 원인: 권역·나이대별 사망 원인 비율로 결정 (데이터가 없으면 임시 원인)
 	private String deathCause(LifeDTO life) {
@@ -6585,19 +6613,19 @@ public class EngineService {
 			life.setIncomeTopPct(Math.round(top * 10) / 10.0);
 		}
 	}
-	// ================= C06-4 엔진 선택지 (원작 temper · SMALL · HUM) =================
+	// ================= C06-4 엔진 선택지 =================
 	// 윤아님 선택 이벤트·직업 제안이 없는 해에 엔진이 그해 처지에 맞는 작은 선택을 띄움 (목록은 EngineChoice)
 	//   - 2세: 기질 고르기 (한 번) → 특성 칸에 '기질'로 표시
-	//   - 7~15세: 2년 넘게 비면 35% (원작 아이 SMALL + 진학 결정 몫까지 합쳐 조금 자주)
+	//   - 7~15세: 2년 넘게 비면 35% (아이 때는 고를 일이 잦게)
 	//   - 16~64세: 4년 넘게 비면 15%, 65세부터 5년 넘게 비면 8%
-	//   - 사람 사이(HUM): 16세부터 6년 넘게 비면 30%, 한 인생에 4번까지 (원작 HUM_GAP 6 · HUM_MAX 4)
+	//   - 사람 사이(HUM): 16세부터 5년 넘게 비면 25%, 한 인생에 5번까지 (12/11 우리 값)
 	// 기다리는 선택은 DB에 저장하지 않고 서버 메모리에만 둠 (PENDING_EVENT_ID 는 윤아님 이벤트 전용)
 	//   → 새로고침하면 다시 뜨고, 서버를 다시 켜면 그 선택은 없던 일이 됨
 	// 이미 겪은 선택·기질은 인생 기록의 결과 문장으로 다시 찾음 (서버를 다시 켜도 같은 선택이 또 나오지 않게)
 	private static class EngState {
 		final Map<String, Integer> done = new HashMap<>();
 		int meets;          // 결혼 전 '새로운 만남' 횟수 (인생 기록으로 되살림)
-		// 습관·돈 약속 (원작 smoker · alc · gamb · lotto · lent · cosign) - 인생 기록 문장으로 되살림 (OWNS 400바이트, C06-6)
+		// 습관·돈 약속 - 인생 기록 문장으로 되살림 (OWNS 400바이트, C06-6)
 		boolean smoker, alc, gamb, lotto;
 		Integer lottoAt;
 		double lendAmt;
@@ -6605,18 +6633,18 @@ public class EngineService {
 		boolean lendOk;
 		double csAmt;
 		Integer csEnd;
-		Integer retUntil;   // 시간제·계속 일하기로 한 마지막 나이 (원작 retire)
+		Integer retUntil;   // 시간제·계속 일하기로 한 마지막 나이
 		boolean retireAsk;  // 올해 끝에 은퇴할지 물음
-		boolean retakeAsk;  // 올해 끝에 재수할지 물음 (원작 retake)
-		boolean majorAsk;   // 올해 끝에 전공을 물음 (원작 major)
-		boolean noschoolAsk; // 초등학교에 못 간 아이에게 '학교에 가고 싶어요' (원작 noschool)
+		boolean retakeAsk;  // 올해 끝에 재수할지 물음
+		boolean majorAsk;   // 올해 끝에 전공을 물음
+		boolean noschoolAsk; // 초등학교에 못 간 아이에게 '학교에 가고 싶어요'
 		String major;       // 고른 전공 (hum law biz eng med edu art)
-		String jcJobId;     // 이직 제안 직업 (원작 jobchange)
-		double jcSame;      // 같은 일·다른 직장 제안의 벌이 배율 (1.05~1.25, 원작: 지금보다 5% 넘게 나은 자리만)
-		double petVet;      // 이번 반려동물 치료비 (원작 petsick)
-		long houseSm;       // '작은 집을 대출 없이 산다' 집값 (원작 houseDeal("s"), 0이면 보통 집)
-		Integer mktL;       // 투자 큰 오르내림을 마지막으로 기록한 나이 (원작 flags.mktL)
-		// 자녀 결정 (원작 babycare · kidschool · discipline · kiduni · kidwed, 11/23)
+		String jcJobId;     // 이직 제안 직업
+		double jcSame;      // 같은 일·다른 직장 제안의 벌이 배율 (1.05~1.25, 지금보다 5% 넘게 나은 자리만)
+		double petVet;      // 이번 반려동물 치료비
+		long houseSm;       // '작은 집을 대출 없이 산다' 집값, 0이면 보통 집)
+		Integer mktL;       // 투자 큰 오르내림을 마지막으로 기록한 나이
+		// 자녀 결정
 		String kidNm;       // 지금 묻는 아이 이름
 		int kidAge;         // 그 아이 나이
 		boolean kidPriv;    // 사립학교에 보냄 (학교 다니는 아이마다 해마다 학비)
@@ -6693,7 +6721,7 @@ public class EngineService {
 				}
 				// 결혼이 끝남: 이혼 · 부부의 '각자의 길' · 부부 위기 끝에 '헤어졌다' · 사별 ('떠나보냈다'는 '떠나보내'로 안 잡혔음)
 				boolean lover = lt.contains("연인");
-				if (!lover && (lt.contains("각자의 길을 가기로") || lt.contains("이혼"))
+				if (!lover && (lt.contains("각자의 길을 가기로") || lt.contains("이혼")) || "LE_MARRIAGE_DIVORCE".equals(id)
 						|| id.startsWith("LE_MARRIAGE_") && !lover && (lt.contains("헤어졌") || lt.contains("갈라섰"))
 						|| id.startsWith("LE_MARRIAGE_WIDOW") || lt.contains("배우자를 먼저 떠나보")) {
 					s.wedFrozen = false;
@@ -6707,7 +6735,7 @@ public class EngineService {
 					continue; // 연애 이벤트 기록은 아래에서 나이순으로 따로 되살림
 				}
 				String t = g.getLogText();
-				// 전공 (원작 major)
+				// 전공
 				if (t.startsWith("전공으로 ")) {
 					for (EngineChoice.Opt mo : EngineChoice.byKey("MAJOR").opts) {
 						if (t.startsWith(mo.results[0])) {
@@ -6715,7 +6743,7 @@ public class EngineService {
 						}
 					}
 				}
-				// 습관 (원작 smoker · alc · gamb · lotto) · 은퇴 미루기
+				// 습관 · 은퇴 미루기
 				if (t.contains("담배를 피우기 시작했다")) {
 					s.smoker = true;
 				}
@@ -6728,7 +6756,7 @@ public class EngineService {
 				if (t.contains("사립학교에 보냈다")) {
 					s.kidPriv = true;
 				}
-				if (t.contains("술 없이는 잠들지 못하는")) {
+				if (t.contains("잔을 비워야 겨우 눈이 감기는")) {
 					s.alc = true;
 				}
 				if (t.contains("술을 끊었다")) {
@@ -6775,10 +6803,10 @@ public class EngineService {
 				if (t.startsWith("부모님이 스물다섯")) {
 					s.done.put("PAR_RICH", g.getAge());
 				}
-				if (t.startsWith("부모님이 재산의 일부를 미리")) {
+				if (t.startsWith("부모님이 살아 계실 때 재산을")) {
 					s.done.put("PAR_GIFT", g.getAge());
 				}
-				if (t.contains("부모님의 도움") && t.contains("내 집을 마련")) {
+				if ((t.contains("부모님의 도움") || t.contains("부모님이 거들어")) && t.contains("내 집을 마련")) {
 					s.done.put("PAR_HOUSE", g.getAge());
 				}
 				if (t.startsWith("결혼 상대 ")) {
@@ -6910,13 +6938,13 @@ public class EngineService {
 			openEngineChoice(life, s, pick, lived);
 			return;
 		}
-		// 취미 고르기 (원작 hobby: 7·15·27·50세 후보. 원작은 그해 다른 결정과 겨뤄 인생에 약 2.4번만 뜸)
-		//   → 7세는 늘, 15세 35%, 27·50세 65% (300번 비교: 우리 4.3번 → 원작 2.4번에 맞춤)
-		if ((lived == 7 || lived == 15 || lived == 27 || lived == 50) && !s.done.containsKey("HOBBY@" + lived)) {
+		// 취미 고르기 (12/11 우리 값): 삶이 크게 바뀌는 때 - 초등학교 들어간 뒤(8세)는 늘,
+		//   고등학생(16세) 40%, 사회생활이 자리 잡을 때(30세) 60%, 자녀가 크고 여유가 생길 때(55세) 60% → 한 인생 평균 2.6번쯤
+		if ((lived == 8 || lived == 16 || lived == 30 || lived == 55) && !s.done.containsKey("HOBBY@" + lived)) {
 			s.done.put("HOBBY@" + lived, 1);
 		}
-		if ((lived == 7 || lived == 15 || lived == 27 || lived == 50) && s.done.get("HOBBY@" + lived) == 1) {
-			boolean ask = random.nextDouble() < (lived == 7 ? 1.0 : lived == 15 ? 0.35 : 0.65);
+		if ((lived == 8 || lived == 16 || lived == 30 || lived == 55) && s.done.get("HOBBY@" + lived) == 1) {
+			boolean ask = random.nextDouble() < (lived == 8 ? 1.0 : lived == 16 ? 0.4 : 0.6);
 			s.done.put("HOBBY@" + lived, 2); // 한 번만 굴림
 			if (ask) {
 				openEngineChoice(life, s, EngineChoice.indexOf("HOBBY"), lived);
@@ -6925,7 +6953,7 @@ public class EngineService {
 				}
 			}
 		}
-		// 학교에 못 간 아이 (원작 noschool): 8~12세에 한 번
+		// 학교에 못 간 아이: 8~12세에 한 번
 		if (s.noschoolAsk && lived >= 8 && lived <= 12 && levelIndex(life.getEduLevel()) < 0 && !"ENROLLED".equals(life.getSchoolStatus())) {
 			s.noschoolAsk = false;
 			openEngineChoice(life, s, EngineChoice.indexOf("NOSCHOOL"), lived);
@@ -6933,7 +6961,7 @@ public class EngineService {
 				return;
 			}
 		}
-		// 재수 (원작 retake) · 전공 (원작 major)
+		// 재수 · 전공
 		if (s.retakeAsk) {
 			s.retakeAsk = false;
 			openEngineChoice(life, s, EngineChoice.indexOf("RETAKE"), lived);
@@ -6948,7 +6976,7 @@ public class EngineService {
 				return;
 			}
 		}
-		// 은퇴할지 (원작 retire): 정년이 된 해
+		// 은퇴할지: 정년이 된 해
 		if (s.retireAsk) {
 			s.retireAsk = false;
 			openEngineChoice(life, s, EngineChoice.indexOf("RETIRE"), lived);
@@ -6959,7 +6987,7 @@ public class EngineService {
 		if (life.isNeedJob()) {
 			return;
 		}
-		// 자녀 (원작 babycare · kidwed · kiduni · kidschool · discipline): 아이 나이에 맞춰
+		// 자녀: 아이 나이에 맞춰
 		pick = famPick(life, s, lived);
 		if (pick >= 0) {
 			openEngineChoice(life, s, pick, lived);
@@ -6967,13 +6995,13 @@ public class EngineService {
 				return;
 			}
 		}
-		// 돈 굴리기 · 배우자 주식 권유 · 유언장 (원작 invest · pstock · will)
+		// 돈 굴리기 · 배우자 주식 권유 · 유언장
 		pick = moneyPick(life, s, lived);
 		if (pick >= 0) {
 			openEngineChoice(life, s, pick, lived);
 			return;
 		}
-		// 삶의 갈림길 (원작 jobchange · rankup · buy · care · smoke · drink · lotto …, 11/23)
+		// 삶의 갈림길
 		pick = lifePick(life, s, lived);
 		if (pick >= 0) {
 			openEngineChoice(life, s, pick, lived);
@@ -6985,8 +7013,8 @@ public class EngineService {
 		if (lived == 2) {
 			pick = pickEngine(life, s, lived, EngineChoice.TEMPER);
 		}
-		if (pick < 0 && lived >= 16 && s.humCount < 4 && (s.lastHum == null || lived - s.lastHum >= 6)
-				&& random.nextDouble() < 0.3) {
+		if (pick < 0 && lived >= 16 && s.humCount < 5 && (s.lastHum == null || lived - s.lastHum >= 5)
+				&& random.nextDouble() < 0.25) {
 			pick = pickEngine(life, s, lived, EngineChoice.HUM);
 			if (pick >= 0) {
 				s.lastHum = lived; // 고르지 않고 넘어가도 간격은 셈
@@ -7007,7 +7035,7 @@ public class EngineService {
 		}
 	}
 
-	// 자녀 결정 고르기 (원작 babycare · kidwed · kiduni · kidschool · discipline)
+	// 자녀 결정 고르기
 	//   아이 이름·나이는 가족 칸(family)과 같은 것, 결혼 나이도 가족 칸의 '기혼'과 같은 씨앗
 	private int famPick(LifeDTO life, EngState s, int lived) {
 		if (life.getChildCount() <= 0) {
@@ -7063,7 +7091,7 @@ public class EngineService {
 				break;
 			}
 		}
-		// 훈육 (원작 discipline: 3~11세 아이, 한 해 12%, 5년 간격, 두 번까지)
+		// 훈육 (3~11세 아이, 한 해 12%, 5년 간격, 두 번까지)
 		if (key == null && !small.isEmpty() && engineOk(life, s, EngineChoice.byKey("DISCIPLINE"), lived) && random.nextDouble() < 0.12) {
 			int j = random.nextInt(small.size());
 			s.kidNm = smallNm.get(j);
@@ -7073,7 +7101,7 @@ public class EngineService {
 		return key == null ? -1 : EngineChoice.indexOf(key);
 	}
 
-	// 아이를 부르는 이름 (원작 callName): 성 쓰는 나라는 성을 빼고, 띄어 쓰는 이름은 앞 낱말만 ('유리아 쿠르니아완' → '유리아')
+	// 아이를 부르는 이름: 성 쓰는 나라는 성을 빼고, 띄어 쓰는 이름은 앞 낱말만 ('유리아 쿠르니아완' → '유리아')
 	private static String kidCall(String nm, String cc) {
 		if (nm == null || nm.isBlank()) {
 			return "아이";
@@ -7095,7 +7123,7 @@ public class EngineService {
 		return w + ((c - 0xAC00) % 28 == 0 ? noB : withB);
 	}
 
-	// 아이 체벌을 법으로 금지한 나라·해 (원작 cpBan, 아시아 일부)
+	// 아이 체벌을 법으로 금지한 나라·해 (아시아 일부, 각국 법 개정 연도)
 	private boolean cpBan(LifeDTO life) {
 		int y = life.getBirthYear() + life.getCurrentAge();
 		String cc = life.getCurrentCountry();
@@ -7108,7 +7136,7 @@ public class EngineService {
 		return life.getAssets() > 0 ? "모아 둔 돈은 약 " + won(life, life.getAssets()) + "이에요." : "모아 둔 돈은 없어요.";
 	}
 
-	// 삶의 갈림길 고르기 (원작에서 자주 나오는 결정, 아시아 303번 기준 나오는 비율에 맞춘 해마다 확률)
+	// 삶의 갈림길 고르기 (12/11 우리 값): 해마다 확률 = "보통 몇 년에 한 번 이런 일이 생기나"
 	//   2년에 하나까지, 조건이 맞는 것 가운데 확률을 넘긴 것 하나를 무작위로
 	private int lifePick(LifeDTO life, EngState s, int lived) {
 		if (s.lastLife != null && lived - s.lastLife < 2) {
@@ -7131,7 +7159,7 @@ public class EngineService {
 				add.accept("RANKUP", 0.08);
 			}
 			if (life.getJobYears() >= 1) {
-				add.accept("JOBCHANGE", 0.13); // 원작 jobchange 13% (다른 일이 없어도 같은 일·다른 직장 제안은 옴)
+				add.accept("JOBCHANGE", 0.11); // 9년에 한 번쯤 (다른 일이 없어도 같은 일·다른 직장 제안은 옴)
 			}
 			if (!"UNI".equals(edu) && !"GRAD".equals(edu)) {
 				add.accept("ADULTEDU", 0.03);
@@ -7150,7 +7178,8 @@ public class EngineService {
 		}
 		add.accept("LEND", 0.025);
 		add.accept("COSIGN", 0.012);
-		add.accept("SMOKE", s.smoker ? 0 : 0.06);
+		// 담배 권유: 아시아는 남자 흡연율이 여자보다 훨씬 높아서 남녀를 나눔 (남 7% · 여 1.5%)
+		add.accept("SMOKE", s.smoker ? 0 : "F".equals(life.getGender()) ? 0.015 : 0.07);
 		if (s.smoker) {
 			add.accept("QUITSMOKE", 0.15);
 		}
@@ -7168,7 +7197,7 @@ public class EngineService {
 		} else {
 			add.accept("QUITGAMBLE", 0.25);
 		}
-		// 원작 14% 이상 나머지 (loan · hmwork · petsick · mind · applpar)
+		// 빚 · 집안일 · 반려동물 병 · 마음 · 결혼 전 부모님 생활비
 		if (life.getAssets() < 0 && debtHeavy(life, yearStat(life))) {
 			add.accept("LOAN", 0.15);
 			if ("Y".equals(life.getMarriedYn()) && !work && !"ENROLLED".equals(life.getSchoolStatus())) {
@@ -7178,7 +7207,7 @@ public class EngineService {
 		if (petOf(life) != null) {
 			add.accept("PETSICK", 0.06);
 		} else {
-			add.accept("PET_ADOPT", 0.12); // 원작 petq: 한 인생 약 2번 (예전엔 작은 선택 사이에 섞여 0.3번)
+			add.accept("PET_ADOPT", 0.1); // 10년에 한 번쯤 (2년 간격 규칙과 겹쳐 한 인생 2번 안팎)
 		}
 		if (life.getHappiness() < 40) {
 			add.accept("MIND", 0.1);
@@ -7207,7 +7236,7 @@ public class EngineService {
 		return false;
 	}
 
-	// 이직 제안 직업 (원작 jobchange): 학력이 되는 일 가운데 지금보다 벌이가 15~100% 나은 것 하나 (그해엔 늘 같게)
+	// 이직 제안 직업: 학력이 되는 일 가운데 지금보다 벌이가 15~100% 나은 것 하나 (그해엔 늘 같게)
 	private JobDTO jcCandidate(LifeDTO life, int lived) {
 		if (life.getIncomeRate() == null) {
 			return null;
@@ -7227,7 +7256,7 @@ public class EngineService {
 		return pool.get(new java.util.SplittableRandom(life.getLifeId() * 613L + lived).nextInt(pool.size()));
 	}
 
-	// 습관·돈 약속의 해마다 일 (원작 담뱃값 · 술 · 도박 · lottoYear · 빌려준 돈 · 보증)
+	// 습관·돈 약속의 해마다 일 (담뱃값 · 술 · 도박 · 복권 · 빌려준 돈 · 보증)
 	private void habitYear(LifeDTO life, CountryStatDTO stat) {
 		if (!"PLAYING".equals(life.getStatus())) {
 			return;
@@ -7235,7 +7264,7 @@ public class EngineService {
 		EngState s = engState(life);
 		int age = life.getCurrentAge();
 		double med = medIncome(life.getCurrentCountry(), stat);
-		// 자녀 (원작 babycare · kidschool): 어린이집 비용 · 사립 학비 · 시간제 끝
+		// 자녀: 어린이집 비용 · 사립 학비 · 시간제 끝
 		if (s.careUntil != null) {
 			if (age <= s.careUntil) {
 				life.setAssets(life.getAssets() - Math.round(s.careCost));
@@ -7301,22 +7330,22 @@ public class EngineService {
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 12);
-				parentNote(life, "복권 1등에 당첨되었다! 세금을 떼고 " + won(life, a) + "이 들어왔다. 몇 번이고 번호를 다시 맞춰 보았다.");
+				parentNote(life, "복권 1등에 당첨되었다! 세금을 떼고 " + won(life, a) + "이 들어왔다. 믿기지 않아 당첨 번호를 몇 번이나 다시 확인했다.");
 			} else if (r < n + 260.0 * 6 / 8145060) {
 				double a = gdpL * 1.2;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 6);
-				parentNote(life, "복권 2등에 당첨되었다. " + won(life, a) + ", 큰돈이었지만 삶이 바뀔 만큼은 아니었다.");
+				parentNote(life, "복권이 2등으로 맞았다. " + won(life, a) + ", 반가운 돈이었지만 살림이 달라질 정도는 아니었다.");
 			} else if (r < n + 260.0 * 6 / 8145060 + 260.0 / 35724) {
 				double a = gdpL * 0.033;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 3);
-				parentNote(life, "복권 3등에 당첨되었다. " + won(life, a) + "으로 가족과 근사한 저녁을 먹었다.");
+				parentNote(life, "복권이 3등으로 맞았다. " + won(life, a) + "으로 식구들과 외식을 했다.");
 			} else if (s.lottoAt != null && age - s.lottoAt >= 5 && random.nextDouble() < 0.04) {
 				s.lotto = false;
-				parentNote(life, "몇 해째 꽝만 이어져 복권은 그만 사기로 했다.");
+				parentNote(life, "몇 해 동안 한 번도 맞지 않아 복권은 그만 사기로 했다.");
 			}
 		}
 		if (s.lendAt != null && age - s.lendAt >= 2) {
@@ -7327,7 +7356,7 @@ public class EngineService {
 				s.lendAt = null;
 			} else if (age - s.lendAt >= 4) {
 				life.setRelation(life.getRelation() - 2);
-				parentNote(life, "친구에게 빌려준 돈은 끝내 돌려받지 못했다.");
+				parentNote(life, "친구에게 건넨 돈은 결국 돌아오지 않았다.");
 				s.lendAt = null;
 			}
 		}
@@ -7344,7 +7373,7 @@ public class EngineService {
 		}
 	}
 
-	// 돈 결정 (원작 조건)
+	// 돈 결정이 뜨는 조건
 	//   돈 굴리기: 굴리는 방식을 정한 적 없고 모은 돈이 중위 소득의 30%를 넘으면 한 번 (고를 수 있는 곳이 2개 이상일 때)
 	//   유언장: 50세부터, 재산이 중위 소득의 절반을 넘으면 해마다 20%로 한 번
 	//   배우자 주식 권유: 결혼했고 모은 돈이 중위 소득의 30%를 넘으면 해마다 3%로 한 번
@@ -7406,17 +7435,17 @@ public class EngineService {
 			e.setLogText(svcBody(life, d.key));
 		}
 		if ("SCHOOL_UNI".equals(d.key) || "SCHOOL_GRAD".equals(d.key)) {
-			// 원작처럼 등록금 · 장학금 · 부모님 도움 · 대출 안내
+			// 등록금 · 장학금 · 부모님 도움 · 대출 안내
 			e.setLogText((e.getLogText() + " " + uniFeeNote(life, yearStat(life), "SCHOOL_GRAD".equals(d.key))).trim());
 		}
-		// 돈 결정은 지금 금액을 넣어 (원작 invest · will · pstock 본문)
+		// 돈 결정은 지금 금액을 넣어 (돈 굴리기 · 유언장 · 배우자 주식 권유 본문)
 		if ("INVEST".equals(d.key)) {
 			e.setLogText("모은 돈이 약 " + won(life, life.getAssets()) + "이 되었어요 (한국 체감 금액). 여유 자금을 어디에 둘까요? 나중에 '돈 쓰기'에서 언제든 바꿀 수 있어요.");
 		} else if ("WILL".equals(d.key)) {
-			e.setLogText("남길 것을 생각할 나이가 되었어요. 지금 재산은 약 " + won(life, life.getAssets()) + "이에요. 유언장이 없으면 법이 정한 순서대로 나뉘어요."
-					+ ("KOR".equals(life.getCurrentCountry()) ? " 한국에서는 유언 없이 세상을 떠나면 배우자가 자녀 몫의 1.5배를 받고 자녀들은 똑같이 나눠요 (민법 1009조)." : ""));
+			e.setLogText("남길 것을 생각할 나이가 되었어요. 지금 재산은 약 " + won(life, life.getAssets()) + "이에요. 유언장을 남기지 않으면 법에 정해진 차례에 따라 나뉘어요."
+					+ ("KOR".equals(life.getCurrentCountry()) ? " 한국 민법(1009조)에 따르면 유언이 없을 때 자녀들은 같은 몫을, 배우자는 자녀 한 명 몫의 1.5배를 받아요." : ""));
 		} else if ("PSTOCK".equals(d.key)) {
-			e.setLogText("배우자가 아는 사람에게 확실한 종목이라는 이야기를 들었다며, 모아 둔 돈의 절반인 " + won(life, Math.max(0, life.getAssets()) * 0.5) + "을 넣자고 해요. 개인 투자자는 대개 시장 평균보다 낮은 수익을 내요.");
+			e.setLogText("배우자가 지인에게 꼭 오른다는 주식 이야기를 듣고 와서, 저축의 절반인 " + won(life, Math.max(0, life.getAssets()) * 0.5) + "을 걸어 보자고 해요. 개인이 고른 종목은 대체로 시장 평균에 못 미쳐요.");
 		}
 		boolean pays = engineCostPays(life, lived);
 		double med = medIncome(life.getCurrentCountry(), yearStat(life));
@@ -7430,11 +7459,11 @@ public class EngineService {
 			if (o.act != null && o.act.startsWith("INV_") && investWhy(life, yearStat(life), o.act.substring(4)) != null) {
 				continue;
 			}
-			// 반려동물 (원작 petq): '한 해 약 ○○ · 10~15년 함께' / 작은 동물은 그 나라에서 흔한 것 하나 (원작 petSmall)
+			// 반려동물: '한 해 약 ○○ · 10~15년 함께' / 작은 동물은 그 나라에서 흔한 것 하나
 			if ("PET_DOG".equals(o.act) || "PET_CAT".equals(o.act) || "PET_SMALL".equals(o.act)) {
 				String k = "PET_DOG".equals(o.act) ? "d" : "PET_CAT".equals(o.act) ? "c" : (s.petSmall = petSmallKind(life));
 				int[] span = PET_LIFE.get(k);
-				String head = "PET_SMALL".equals(o.act) ? ("f".equals(k) ? "어항을 들여 물고기를 키운다" : petEul(PET_WORD.get(k)) + " 들인다") : o.label;
+				String head = "PET_SMALL".equals(o.act) ? ("f".equals(k) ? "수조를 놓고 물고기를 기른다" : petEul(PET_WORD.get(k)) + " 들인다") : o.label;
 				EventChoiceDTO c = new EventChoiceDTO();
 				c.setChoiceId(EngineChoice.choiceId(decIdx, i));
 				c.setEventId(e.getEventId());
@@ -7466,9 +7495,9 @@ public class EngineService {
 				c.setChoiceText(willWords(life, c.getChoiceText()));
 			}
 		}
-		// 이직 제안 (원작 jobchange): 그 직업과 벌이
+		// 이직 제안: 그 직업과 벌이
 		if ("JOBCHANGE".equals(d.key)) {
-			// 원작 jobchange: 다른 일(있으면) + 같은 일·다른 직장(지금보다 5~25% 더) + 남기
+			// 다른 일(있으면) + 같은 일·다른 직장(지금보다 5~25% 더) + 남기
 			JobDTO j = jcCandidate(life, lived);
 			CountryStatDTO st = yearStat(life);
 			double gdp = gdpOf(st);
@@ -7483,8 +7512,8 @@ public class EngineService {
 				if (c.getChoiceText().startsWith("새 일로")) {
 					c.setChoiceText(j == null ? null
 							: ro(j.getJobName()) + " 옮긴다 (월 약 " + won(life, jobPay(gdp, j.getIncomeRate(), life.getCurrentCountry(), st) / 12) + ")");
-				} else if (c.getChoiceText().startsWith("같은 일")) {
-					c.setChoiceText("같은 일, 다른 직장으로 옮긴다 (" + jobNow + " · 월 약 "
+				} else if (c.getChoiceText().startsWith("하던 일 그대로")) {
+					c.setChoiceText("하던 일 그대로, 회사만 바꾼다 (" + jobNow + " · 월 약 "
 							+ won(life, jobPay(gdp, nowRate * s.jcSame, life.getCurrentCountry(), st) / 12) + " · 지금보다 "
 							+ Math.round((s.jcSame - 1) * 100) + "% 더)");
 				}
@@ -7494,27 +7523,27 @@ public class EngineService {
 				cs.get(i).setChoiceOrder(i + 1);
 			}
 		}
-		// 은퇴 (원작 retire): 연금 안내
+		// 은퇴: 연금 안내
 		if ("RETIRE".equals(d.key)) {
 			CountryStatDTO st = yearStat(life);
 			long pen = pensionOf(life, st);
-			// 원작 retire: 연금이 없으면 '연금이 없어요' (예전엔 '연금은 한 달에 약 0원'으로 나왔음) + 모은 돈으로 몇 해를 지낼 수 있는지
+			// 연금이 없으면 '연금이 없어요' (예전엔 '연금은 한 달에 약 0원'으로 나왔음) + 모은 돈으로 몇 해를 지낼 수 있는지
 			double need = medIncome(life.getCurrentCountry(), st) * 0.3 * ("Y".equals(life.getMarriedYn()) ? 0.6 : 1) - pen;
 			long cash = life.getAssets();
 			String money;
 			if (need <= 0) {
-				money = "연금으로 아껴 쓰면 생활비는 꾸릴 수 있어요.";
+				money = "연금으로 알뜰하게 지내면 생활은 돼요.";
 			} else if (cash > 0) {
 				long yrs = (long) Math.floor(cash / need);
 				money = "모아 둔 돈은 약 " + won(life, cash) + "이에요. "
-						+ (yrs >= 30 ? "남은 생활비를 꾸리기에 넉넉해요." : yrs >= 1 ? "아껴 쓰면 약 " + yrs + "년을 지낼 수 있어요." : "한 해를 버티기에도 모자라요.");
+						+ (yrs >= 30 ? "앞으로의 생활비로 여유가 있어요." : yrs >= 1 ? "아껴 쓰면 약 " + yrs + "년을 지낼 수 있어요." : "일 년 생활비에도 못 미쳐요.");
 			} else {
-				money = "모아 둔 돈이 없어 일을 그만두면 생활비가 모자라요.";
+				money = "저축이 없어 일을 놓으면 생활이 어려워져요.";
 			}
 			e.setLogText("은퇴할 나이가 되었어요. " + (pen >= 12 * 10000 / krwPerUsd(st) ? "은퇴하면 연금으로 한 달에 약 " + won(life, pen / 12.0) + "을 받아요. " : "연금이 없어요. ")
-					+ money + (life.getHealth() < 45 ? " 몸이 예전 같지 않아요." : ""));
+					+ money + (life.getHealth() < 45 ? " 체력이 예전만 못해요." : ""));
 		}
-		// 내 집 (원작 buy): 가격 · 모은 돈 · 부모님 도움 · 대출, 선택지는 '모은 돈으로 산다' 또는 '대출을 끼고 산다' / '미룬다'
+		// 내 집: 가격 · 모은 돈 · 부모님 도움 · 대출, 선택지는 '모은 돈으로 산다' 또는 '대출을 끼고 산다' / '미룬다'
 		if ("BUYHOUSE".equals(d.key)) {
 			boolean found = false;
 			ShopDTO sh = shop(life);
@@ -7529,10 +7558,10 @@ public class EngineService {
 							: (help > 0 ? "모은 돈은 없지만 부모님께서 " + won(life, help) + "을 보태 주시기로 했어요." : "모은 돈은 없어요.");
 					e.setLogText("가격은 약 " + won(life, price) + " (한국 체감 금액). " + have + " "
 							+ (loan > 0 ? "나머지 " + won(life, loan) + "은 대출로 갚아야 해요." : "대출 없이 살 수 있어요."));
-					// 선택지에도 집값을 (11/23 동현님: 집값이 안 보임) - 원작 sub 는 '행복 +10' 뿐이지만 본문을 안 읽어도 알게
+					// 선택지에도 집값을 (11/23 동현님: 집값이 안 보임) - 본문을 안 읽어도 알게
 					cs.get(0).setChoiceText(loan > 0 ? "대출을 끼고 산다 (약 " + won(life, price) + " · 대출 " + won(life, loan) + " · 행복 +10)"
 							: "모은 돈으로 산다 (약 " + won(life, price) + " · 행복 +10)");
-					// 원작: 대출이 필요하면 '작은 집을 대출 없이 산다'(집값 55%급)를 가운데에 (살 수 있을 때만)
+					// 대출이 필요하면 '작은 집을 대출 없이 산다'(집값 55%급)를 가운데에 (살 수 있을 때만)
 					String smId = String.valueOf(EngineChoice.choiceId(decIdx, 2));
 					EventChoiceDTO sm = null;
 					for (EventChoiceDTO c : cs) {
@@ -7546,7 +7575,7 @@ public class EngineService {
 						long smHelp = Math.round(homeHelp(life, yearStat(life), smPrice, cash));
 						if (loan > 0 && cash + smHelp >= smPrice) {
 							s.houseSm = smPrice;
-							sm.setChoiceText("작은 집을 대출 없이 산다 (약 " + won(life, smPrice) + " · 행복 +10)");
+							sm.setChoiceText("빚 없이 살 수 있는 작은 집을 고른다 (약 " + won(life, smPrice) + " · 행복 +10)");
 							cs.add(1, sm);
 						}
 						for (int ci = 0; ci < cs.size(); ci++) {
@@ -7560,11 +7589,11 @@ public class EngineService {
 				return; // 집값을 못 구하면 묻지 않음
 			}
 		}
-		// 빚 (원작 loan): 지금 빚
+		// 빚: 지금 빚
 		if ("LOAN".equals(d.key)) {
 			e.setLogText("빚이 " + won(life, -life.getAssets()) + "으로 불어나 이자만 갚기도 버거워요.");
 		}
-		// 반려동물이 아파요 (원작 petsick): 이름과 치료비
+		// 반려동물이 아파요: 이름과 치료비
 		if ("PETSICK".equals(d.key)) {
 			String[] pp = petOf(life);
 			if (pp == null) {
@@ -7572,9 +7601,9 @@ public class EngineService {
 			}
 			s.petVet = petCost(life, pp[1]) * 1.5;
 			e.setLogText(iga(pp[0]) + " 며칠째 밥을 먹지 않고 축 처져 있어요.");
-			cs.get(0).setChoiceText("치료한다 (약 " + won(life, s.petVet) + " · 나을 수도, 아닐 수도)");
+			cs.get(0).setChoiceText("치료한다 (약 " + won(life, s.petVet) + " · 회복은 장담할 수 없음)");
 		}
-		// 자녀 결정 (원작 babycare · kidschool · discipline · kiduni · kidwed): 이름·나이·금액
+		// 자녀 결정: 이름·나이·금액
 		if (EngineChoice.FAM.equals(d.group)) {
 			String nm = s.kidNm == null ? "아이" : s.kidNm;
 			CountryStatDTO fst = yearStat(life);
@@ -7586,8 +7615,8 @@ public class EngineService {
 				s.careCost = fmed * 0.12;
 				e.setLogText(kj(nm, "이", "가") + " 태어났어요. 일을 이어 가려면 아이를 돌볼 사람이 필요해요.");
 				for (EventChoiceDTO c : cs) {
-					if (c.getChoiceText().startsWith("어린이집")) {
-						c.setChoiceText("어린이집이나 돌보미에게 맡긴다 (해마다 약 " + won(life, s.careCost) + ")");
+					if (c.getChoiceText().startsWith("보육 시설")) {
+						c.setChoiceText("보육 시설이나 아이 돌봄 서비스를 쓴다 (해마다 약 " + won(life, s.careCost) + ")");
 					}
 				}
 				break;
@@ -7596,23 +7625,23 @@ public class EngineService {
 				double hh = Math.max(0, life.getIncome()) + spouseIncomeOf(life);
 				long pc = hh > 0 ? Math.round(s.ksFee / hh * 100) : 0;
 				e.setTitle(nm + "의 학교를 정할 때예요");
-				e.setLogText(kj(nm, "이", "가") + " 내년이면 학교에 가요. 가까운 공립학교는 학비가 거의 들지 않고, 사립학교는 아이 한 명에 한 해 약 "
+				e.setLogText(kj(nm, "이", "가") + " 내년이 입학이에요. 동네 공립은 학비가 거의 없고, 사립은 아이 하나에 해마다 약 "
 						+ won(life, s.ksFee) + "이 들어요."
-						+ (hh <= 0 ? " 지금 집에 들어오는 벌이가 없어요." : pc >= 100 ? " 집안의 한 해 벌이보다 많아요." : pc >= 15 ? " 집안 벌이의 약 " + pc + "%예요." : ""));
+						+ (hh <= 0 ? " 지금은 집에 들어오는 수입이 없어요." : pc >= 100 ? " 한 해 동안 집에 들어오는 돈보다 커요." : pc >= 15 ? " 집안 벌이의 약 " + pc + "%예요." : ""));
 				for (EventChoiceDTO c : cs) {
-					if (c.getChoiceText().startsWith("사립학교에")) {
-						c.setChoiceText("사립학교에 보낸다 (아이마다 해마다 약 " + won(life, s.ksFee) + " · 대학 진학 가능성 조금↑)");
+					if (c.getChoiceText().startsWith("사립 학교로")) {
+						c.setChoiceText("사립 학교로 (아이 하나에 해마다 약 " + won(life, s.ksFee) + " · 대학 갈 확률 조금↑)");
 					}
 				}
 				break;
 			}
 			case "DISCIPLINE":
-				e.setLogText(s.kidAge + "살 " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 몇 번을 말해도 듣지 않고 떼를 써요." : " 몇 번을 말해도 말대꾸를 하며 고집을 부려요.")
-						+ " 오늘따라 지치고 화가 나요.");
+				e.setLogText(s.kidAge + "살 " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 아무리 타일러도 고집을 꺾지 않아요." : " 무슨 말을 해도 따박따박 대들어요.")
+						+ " 오늘은 나도 참을성이 바닥났어요.");
 				if (cpBan(life)) {
 					for (EventChoiceDTO c : cs) {
-						if (c.getChoiceText().startsWith("매를 든다")) {
-							c.setChoiceText("매를 든다 (법으로 금지된 일 · 아이와 멀어질 수 있다)");
+						if (c.getChoiceText().startsWith("때려서 바로잡으려")) {
+							c.setChoiceText("때려서 바로잡으려 한다 (법으로 금지됨 · 아이 마음이 멀어질 수 있음)");
 						}
 					}
 				}
@@ -7621,13 +7650,13 @@ public class EngineService {
 				s.kuAmt = fmed * ("hi".equals(fg) ? 1.6 : "eca".equals(fg) ? 0.8 : 1.0);
 				final double ku = s.kuAmt;
 				e.setTitle(kj(nm, "이", "가") + " 대학에 합격했어요");
-				e.setLogText("4년 동안 등록금과 생활비로 약 " + won(life, ku) + " (한국 체감)이 들어요. " + savedLine(life));
-				cs.removeIf(c -> c.getChoiceText().startsWith("내가 다 대 준다") && fcash < ku || c.getChoiceText().startsWith("반은 내가") && fcash < ku / 2);
+				e.setLogText("졸업까지 학비와 생활비를 합쳐 약 " + won(life, ku) + " (한국 체감)이 들어요. " + savedLine(life));
+				cs.removeIf(c -> c.getChoiceText().startsWith("내가 다 대 준다") && fcash < ku || c.getChoiceText().startsWith("절반은 부모가") && fcash < ku / 2);
 				for (EventChoiceDTO c : cs) {
 					if (c.getChoiceText().startsWith("내가 다 대 준다")) {
 						c.setChoiceText("내가 다 대 준다 (약 " + won(life, ku) + ")");
-					} else if (c.getChoiceText().startsWith("반은 내가")) {
-						c.setChoiceText("반은 내가, 반은 학자금 대출로 (약 " + won(life, ku / 2) + ")");
+					} else if (c.getChoiceText().startsWith("절반은 부모가")) {
+						c.setChoiceText("절반은 부모가, 절반은 아이가 대출로 (약 " + won(life, ku / 2) + ")");
 					}
 				}
 				break;
@@ -7638,15 +7667,15 @@ public class EngineService {
 				s.kwAmt = fmed * (trad ? 1 : 0.3);
 				final double kw = s.kwAmt;
 				e.setTitle(kj(nm, "이", "가") + " 결혼해요");
-				e.setLogText(s.kidAge + "살 " + kj(nm, "이", "가") + " 평생을 함께할 사람을 데려왔어요."
-						+ (trad ? " 이 나라에서는 부모가 결혼 비용을 크게 보태는 일이 흔해요." : "")
-						+ " 결혼식과 새 살림에 약 " + won(life, kw) + " (한국 체감)이 들어요. " + savedLine(life));
-				cs.removeIf(c -> c.getChoiceText().startsWith("결혼 비용을 넉넉히") && fcash < kw || c.getChoiceText().startsWith("형편껏 조금") && fcash < kw * 0.25);
+				e.setLogText(s.kidAge + "살 " + kj(nm, "이", "가") + " 결혼하고 싶은 사람이 생겼대요."
+						+ (trad ? " 이곳에선 자식 혼례에 부모가 큰돈을 내는 게 보통이에요." : "")
+						+ " 예식과 신혼집 마련에 약 " + won(life, kw) + " (한국 체감)이 들어요. " + savedLine(life));
+				cs.removeIf(c -> c.getChoiceText().startsWith("혼례 비용을 크게") && fcash < kw || c.getChoiceText().startsWith("할 수 있는 만큼 돕는다") && fcash < kw * 0.25);
 				for (EventChoiceDTO c : cs) {
-					if (c.getChoiceText().startsWith("결혼 비용을 넉넉히")) {
-						c.setChoiceText("결혼 비용을 넉넉히 보탠다 (약 " + won(life, kw) + ")");
-					} else if (c.getChoiceText().startsWith("형편껏 조금")) {
-						c.setChoiceText("형편껏 조금 보탠다 (약 " + won(life, kw * 0.25) + ")");
+					if (c.getChoiceText().startsWith("혼례 비용을 크게")) {
+						c.setChoiceText("혼례 비용을 크게 돕는다 (약 " + won(life, kw) + ")");
+					} else if (c.getChoiceText().startsWith("할 수 있는 만큼 돕는다")) {
+						c.setChoiceText("할 수 있는 만큼 돕는다 (약 " + won(life, kw * 0.25) + ")");
 					}
 				}
 				break;
@@ -7740,7 +7769,7 @@ public class EngineService {
 		int age = p.age;
 		long startAssets = life.getAssets();
 		life.setMoneyFlow(new ArrayList<>());
-		// 고른 뒤 능력치가 얼마나 바뀌었는지 (원작처럼 결과 줄에 효과 칩)
+		// 고른 뒤 능력치가 얼마나 바뀌었는지 (결과 줄에 효과 칩)
 		double hl0 = life.getHealth(), h0 = life.getHappiness(), kn0 = life.getKnowledge(), re0 = life.getRelation();
 		boolean invested = false;
 
@@ -7767,18 +7796,18 @@ public class EngineService {
 		if (o.temper != null) {
 			s.temper = o.temper;
 		}
-		// 취미 (원작 hobby): 고른 취미는 OWNS 에 HOB-코드 하나 (새로 고르면 바뀜)
+		// 취미: 고른 취미는 OWNS 에 HOB-코드 하나 (새로 고르면 바뀜)
 		if (o.act != null && o.act.startsWith("HOB_")) {
 			java.util.LinkedHashSet<String> owns = ownSet(life);
 			owns.removeIf(x -> x.startsWith("HOB-"));
 			owns.add("HOB-" + o.act.substring(4));
 			life.setOwns(String.join(",", owns));
 		}
-		// 병역 (원작 service)
+		// 병역
 		if (o.act != null && o.act.startsWith("SVC_")) {
 			text = svcChoose(life, s, o.act, age);
 		}
-		// 반려동물 (원작 petq): 조르기는 허락받을 확률, 어른은 바로 들임
+		// 반려동물: 조르기는 허락받을 확률, 어른은 바로 들임
 		if ("PET_BEG".equals(o.act)) {
 			if (random.nextDouble() < clamp(0.25 + 0.08 * (life.getWealthClass() - 3) + petOwnRate(life) * 0.6, 0.1, 0.8)) {
 				text = text + " " + petAdopt(life, "d", age, petName);
@@ -7791,9 +7820,9 @@ public class EngineService {
 		} else if ("PET_SMALL".equals(o.act)) {
 			text = petAdopt(life, s.petSmall != null ? s.petSmall : petSmallKind(life), age, petName);
 		} else if ("PET_NEVER".equals(o.act)) {
-			s.done.put("PET_ADOPT", 99); // 다시 묻지 않음 (원작 never)
+			s.done.put("PET_ADOPT", 99); // 다시 묻지 않음
 		}
-		// 돈 굴리기 (원작 invest): 고른 곳에 맡김 ('돈 쓰기'의 굴리기와 같은 값)
+		// 돈 굴리기: 고른 곳에 맡김 ('돈 쓰기'의 굴리기와 같은 값)
 		if (o.act != null && o.act.startsWith("INV_")) {
 			life.setInvestType(o.act.substring(4));
 			invested = true;
@@ -7802,7 +7831,7 @@ public class EngineService {
 		if ("PSTOCK_GO".equals(o.act)) {
 			text = text + " " + pstock(life);
 		}
-		// ---- 빚·집안일·반려동물 (원작 loan · hmwork · petsick · mandret) ----
+		// ---- 빚·집안일·반려동물 ----
 		if ("LOAN_FAMILY".equals(o.act) && life.getAssets() < 0) {
 			int q = (int) clamp(life.getWealthClass(), 1, 5);
 			double lm = medIncome(life.getCurrentCountry(), yearStat(life));
@@ -7816,7 +7845,7 @@ public class EngineService {
 			double more = -life.getAssets() * 0.1;
 			life.setAssets(life.getAssets() - Math.round(more));
 			book(life, "고리대금 이자", -more);
-			text = text + " 이자로 빚이 " + won(life, more) + " 늘었다. 이자가 한 해 20%가 넘어, 다 갚을 때까지 빚이 빠르게 붇는다.";
+			text = text + " 이자로 빚이 " + won(life, more) + " 늘었다. 사채 이자가 해마다 20%를 넘어 갚기 전까지 빚이 눈덩이처럼 커진다.";
 		} else if ("HMWORK".equals(o.act)) {
 			if (life.getJobStatus() == null) {
 				life.setJobStatus("UNEMPLOYED");
@@ -7851,7 +7880,7 @@ public class EngineService {
 			}
 			s.retUntil = age + 5;
 		}
-		// ---- 학교에 보내 달라고 조름 (원작 noschool): 형편이 나을수록, 도시일수록 허락받기 쉬움 ----
+		// ---- 학교에 보내 달라고 조름: 형편이 나을수록, 도시일수록 허락받기 쉬움 ----
 		if ("NOSCHOOL_BEG".equals(o.act)) {
 			double ok = clamp(0.25 + 0.12 * (life.getWealthClass() - 1) + ("Y".equals(life.getIsUrban()) ? 0.1 : 0), 0.1, 0.8);
 			if (random.nextDouble() < ok) {
@@ -7862,17 +7891,17 @@ public class EngineService {
 				text = text + " 부모님이 허락하셨다. 늦게나마 초등학교에 입학했다!";
 			} else {
 				life.setHappiness(life.getHappiness() - 5);
-				text = text + " 학비와 일손 문제로 끝내 학교에 가지 못했다.";
+				text = text + " 학비도 없고 집에 일손도 필요해 결국 학교 문턱을 넘지 못했다.";
 			}
 		}
-		// ---- 대학 갈림길 (원작 major · retake) ----
+		// ---- 대학 갈림길 ----
 		if (o.act != null && o.act.startsWith("MAJOR_")) {
 			s.major = o.act.substring(6);
 		}
 		if ("RETAKE_NO".equals(o.act)) {
 			markEngineDone(s, EngineChoice.byKey("SCHOOL_UNI"), age); // 다음 해 다시 보지 않음
 		}
-		// ---- 삶의 갈림길 (11/23, 원작 결정) ----
+		// ---- 삶의 갈림길 (11/23) ----
 		boolean logged = false; // 이미 기록을 남긴 결정 (집 사기는 돈 쓰기가 기록)
 		double am = medIncome(life.getCurrentCountry(), yearStat(life));
 		if ("RANKUP".equals(o.act) && life.getIncomeRate() != null) {
@@ -7890,7 +7919,7 @@ public class EngineService {
 				text = text + " " + j.getJobName() + " 일을 시작했다.";
 			}
 		} else if ("JOBCHANGE_SAME".equals(o.act) && life.getIncomeRate() != null) {
-			// 같은 일·다른 직장 (원작): 벌이만 오르고 경력은 그대로
+			// 같은 일·다른 직장: 벌이만 오르고 경력은 그대로
 			double up = s.jcSame > 1 ? s.jcSame : 1.1;
 			life.setIncomeRate(life.getIncomeRate() * up);
 			JobDTO cur = life.getJobId() == null ? null : findJob(life.getJobId());
@@ -7899,7 +7928,7 @@ public class EngineService {
 					+ (cur != null ? " " + cur.getJobName() + " 일은 그대로 이어 가고," : "")
 					+ " 벌이는 " + Math.round((up - 1) * 100) + "%쯤 늘었다.";
 		} else if ("JOBCHANGE_STAY".equals(o.act) && life.getIncomeRate() != null) {
-			life.setIncomeRate(life.getIncomeRate() * 1.01); // 원작: 남으면 직급 조금 (pct +0.01)
+			life.setIncomeRate(life.getIncomeRate() * 1.01); // 남으면 직급이 조금 오름 (벌이 +1%)
 		} else if ("QUIT_JOB".equals(o.act) && "EMPLOYED".equals(life.getJobStatus())) {
 			life.setJobStatus("UNEMPLOYED");
 			life.setJobYears(0);
@@ -7939,12 +7968,12 @@ public class EngineService {
 		} else if ("SMOKE_TRY".equals(o.act)) {
 			if (random.nextDouble() < 0.6) {
 				s.smoker = true;
-				text = text + " 친구들과 어울려 담배를 피우기 시작했다. 한 대 피우면 마음이 놓이는 것 같았다.";
+				text = text + " 무리에 섞여 담배를 피우기 시작했다. 연기를 내뿜으면 긴장이 풀리는 듯했다.";
 			} else {
-				text = text + " 몇 번 피우다 그만두었다.";
+				text = text + " 몇 대 피워 보고는 손을 뗐다.";
 			}
 		} else if ("QUIT_SMOKE".equals(o.act)) {
-			// 원작 quit: 13%만 성공 (6개월 넘게 끊는 사람 약 13%, CDC 2015)
+			// 13%만 성공 (한 해 금연 시도 가운데 6개월 넘게 끊는 사람 약 13%, CDC 2015)
 			if (random.nextDouble() < 0.13) {
 				s.smoker = false;
 				life.setHealth(life.getHealth() + 4);
@@ -7957,9 +7986,9 @@ public class EngineService {
 		} else if ("DRINK_GO".equals(o.act)) {
 			if (random.nextDouble() < 0.5) {
 				s.alc = true;
-				text = text + " 술 없이는 잠들지 못하는 날이 늘었다.";
+				text = text + " 밤마다 술을 찾게 됐다. 잔을 비워야 겨우 눈이 감기는 밤이 늘었다.";
 			} else {
-				text = text + " 술이 늘었다가, 스스로 줄였다.";
+				text = text + " 한동안 술이 잦았지만 스스로 다잡았다.";
 			}
 		} else if ("QUIT_DRINK".equals(o.act)) {
 			if (random.nextDouble() < 0.5) {
@@ -7973,8 +8002,8 @@ public class EngineService {
 			s.lotto = true;
 			s.lottoAt = age;
 		} else if ("LOTTO_ONCE".equals(o.act)) {
-			text = text + (random.nextDouble() < 0.05 ? " 가장 작은 금액에 당첨됐다. 그 돈으로 한 장을 더 샀다가 꽝이었다."
-					: " 역시 꽝이었다. 그래도 추첨까지 일주일 동안은 즐거웠다.");
+			text = text + (random.nextDouble() < 0.05 ? " 끝자리 상금이 맞았다. 그 돈으로 다시 샀지만 이번엔 아무것도 맞지 않았다."
+					: " 이번에도 빗나갔다. 발표를 기다린 며칠이 그나마 재미였다.");
 		} else if ("GAMBLE".equals(o.act)) {
 			boolean win = random.nextDouble() < 0.3;
 			double g = win ? am * 0.08 : -am * 0.06;
@@ -7982,9 +8011,9 @@ public class EngineService {
 			book(life, win ? "도박으로 딴 돈" : "도박으로 잃은 돈", g);
 			if (random.nextDouble() < (win ? 0.2 : 0.13)) {
 				s.gamb = true;
-				text = text + (win ? " 처음엔 땄다. 그 기분을 잊을 수 없어 계속하게 되었다." : " 잃은 돈을 되찾고 싶어 다시, 또다시 손을 댔다.");
+				text = text + (win ? " 첫판에 돈을 벌었다. 그 짜릿함이 잊히지 않아 판을 계속하게 되었다." : " 잃은 만큼 메우려다 오히려 판에 또다시 손을 댔다.");
 			} else {
-				text = text + (win ? " 조금 땄지만, 그걸로 그만두었다." : " 조금 잃고 나서 그만두었다.");
+				text = text + (win ? " 몇 푼 벌었을 때 미련 없이 일어섰다." : " 얼마 잃고는 바로 손을 털었다.");
 			}
 			text = text + " (" + wonSigned(life, g) + ")";
 		} else if ("QUIT_GAMBLE".equals(o.act)) {
@@ -7995,7 +8024,7 @@ public class EngineService {
 				text = text + " 상담을 받았지만 다시 판에 앉았다.";
 			}
 		}
-		// 유언장 (원작 will): OWNS 에 WILL-방식-나이 하나 (세상을 떠날 때 inheritText 가 읽음)
+		// 유언장: OWNS 에 WILL-방식-나이 하나 (세상을 떠날 때 inheritText 가 읽음)
 		if (o.act != null && o.act.startsWith("WILL_") && !"WILL_LAW".equals(o.act)) {
 			java.util.LinkedHashSet<String> owns = ownSet(life);
 			owns.removeIf(x -> x.startsWith("WILL-"));
@@ -8019,7 +8048,7 @@ public class EngineService {
 				life.setDropReason(null);
 			}
 		}
-		// 자녀 결정 결과 (원작 문장, 아이 이름으로)
+		// 자녀 결정 결과 (아이 이름으로)
 		if (o.act != null && EngineChoice.FAM.equals(d.group)) {
 			String nm = s.kidNm == null ? "아이" : s.kidNm;
 			long fpay = 0;
@@ -8037,7 +8066,7 @@ public class EngineService {
 					s.ptBack = age + 3;
 					s.ptJob = life.getJobId();
 				}
-				text = "일을 줄여 시간제로 일하며 " + kj(nm, "을", "를") + " 돌보기로 했다.";
+				text = "근무 시간을 줄이고 " + kj(nm, "을", "를") + " 돌보기로 했다.";
 				break;
 			case "BC_PARTNER":
 				s.spOffUntil = age + 3;
@@ -8051,19 +8080,19 @@ public class EngineService {
 				text = kj(nm, "을", "를") + " 어린이집에 맡기고 일을 이어 갔다.";
 				break;
 			case "KS_PUB":
-				text = kj(nm, "을", "를") + " 동네 공립학교에 보냈다.";
+				text = kj(nm, "을", "를") + " 집 근처 공립 학교에 입학시켰다.";
 				break;
 			case "KS_PRIV":
 				s.kidPriv = true;
 				text = kj(nm, "을", "를") + " 사립학교에 보냈다.";
 				break;
 			case "DS_HIT":
-				text = "매를 들었다. " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 울음을 그쳤지만, 한동안 내 눈을 피했다." : " 아무 말도 하지 않았지만, 한동안 내 눈을 피했다.");
+				text = "매를 들었다. " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 울음은 멎었지만 며칠 동안 나를 똑바로 보지 않았다." : " 대꾸는 없었고, 며칠 동안 나와 눈을 마주치지 않았다.");
 				break;
 			case "DS_CALM":
 				text = s.kidAge <= 6
-						? ("Y".equals(life.getIsUrban()) ? "잠시 베란다에 나가 숨을 골랐다." : "잠시 마당에 나가 숨을 골랐다.") + " 돌아와 보니 " + nm + "도 울음을 그쳐 있었다."
-						: "잠시 밖에 나가 숨을 골랐다. 돌아와 보니 " + nm + "도 한결 누그러져 있었다.";
+						? ("Y".equals(life.getIsUrban()) ? "베란다 창을 열고 찬 공기를 마셨다." : "마당에 나가 한참 하늘을 올려다보았다.") + " 돌아와 보니 " + nm + "도 어느새 조용해져 있었다."
+						: "잠시 밖에 나가 숨을 골랐다. 돌아와 보니 " + nm + "도 표정이 많이 풀려 있었다.";
 				break;
 			case "DS_TALK":
 				if (random.nextDouble() < clamp(0.6 + (life.getRelation() - 50) / 300, 0.5, 0.85)) {
@@ -8072,7 +8101,7 @@ public class EngineService {
 					text = kj(nm, "과", "와") + " 마주 앉아 이야기했다. 서툴러도 약속을 하나 정했다.";
 				} else {
 					life.setRelation(life.getRelation() + 1);
-					text = "타일렀지만 " + kj(nm, "이", "가") + " 한동안 또 " + (s.kidAge <= 6 ? "떼를 썼다" : "고집을 부렸다") + ". 그래도 날마다 조금씩 나아졌다.";
+					text = "타일렀지만 " + kj(nm, "이", "가") + " 한동안 또 " + (s.kidAge <= 6 ? "떼를 썼다" : "고집을 부렸다") + ". 그래도 하루하루 손에 익어 갔다.";
 				}
 				break;
 			case "KU_PAY":
@@ -8081,7 +8110,7 @@ public class EngineService {
 				break;
 			case "KU_HALF":
 				fpay = Math.round(s.kuAmt / 2);
-				text = kj(nm, "과", "와") + " 등록금을 반씩 나눠 내기로 했다.";
+				text = kj(nm, "과", "와") + " 학비를 둘이 절반씩 부담하기로 했다.";
 				break;
 			case "KU_SELF":
 				if (random.nextDouble() < 0.25) {
@@ -8089,27 +8118,27 @@ public class EngineService {
 					if (life.getAssets() >= o2 && random.nextDouble() < clamp(life.getAssets() / Math.max(1, s.kuAmt), 0, 1)) {
 						fpay = o2;
 						life.setHappiness(life.getHappiness() + 1);
-						text = kj(nm, "이", "가") + " 학비가 모자라다며 도움을 청해 와, 남은 학비를 보태 주었다.";
+						text = kj(nm, "이", "가") + " 학비가 부족하다고 연락이 와서 모자란 만큼 채워 주었다.";
 					} else {
 						life.setHappiness(life.getHappiness() - 6);
 						life.setRelation(life.getRelation() - 2);
-						text = kj(nm, "은", "는") + " 학비를 감당하지 못해 한 학기 만에 학교를 그만두었다.";
+						text = kj(nm, "은", "는") + " 학비를 대지 못해 첫 학기를 끝으로 학교를 나왔다.";
 					}
 				} else {
 					life.setHappiness(life.getHappiness() + 2);
-					text = kj(nm, "은", "는") + " 아르바이트를 하며 스스로 학비를 벌었다.";
+					text = kj(nm, "은", "는") + " 일을 하며 자기 학비를 스스로 마련했다.";
 				}
 				break;
 			case "KW_HELP":
 				fpay = Math.round(s.kwAmt);
-				text = nm + "의 결혼식에서 하객들에게 인사하느라 목이 쉬었다.";
+				text = nm + "의 혼례 날, 손님들을 맞느라 하루 종일 서 있었다.";
 				break;
 			case "KW_LITTLE":
 				fpay = Math.round(s.kwAmt * 0.25);
 				text = kj(nm, "이", "가") + " 결혼했다. 작은 정성을 보탰다.";
 				break;
 			case "KW_NONE":
-				text = kj(nm, "이", "가") + " 결혼했다. 손을 꼭 잡고 축복해 주었다.";
+				text = kj(nm, "이", "가") + " 결혼했다. 식장에서 조용히 행복을 빌어 주었다.";
 				break;
 			default:
 				break;
@@ -8169,7 +8198,7 @@ public class EngineService {
 		if (ret <= 0.1) {
 			life.setHappiness(life.getHappiness() - 1);
 			fixStats(life);
-			return "주가는 오르락내리락하다 제자리로 돌아왔다. 마음고생만 했다.";
+			return "몇 해를 오르내린 주가는 결국 산 값 언저리로 돌아왔다. 남은 건 졸인 마음뿐이었다.";
 		}
 		long gain = Math.round(t * Math.min(1.5, ret));
 		life.setAssets(life.getAssets() + gain);
@@ -8177,13 +8206,13 @@ public class EngineService {
 		life.setHappiness(life.getHappiness() + 5);
 		life.setRelation(life.getRelation() + 2);
 		fixStats(life);
-		return "주가가 올라 꽤 벌었다. (+" + won(life, gain) + ")";
+		return "고른 주식이 올라 쏠쏠한 이익을 봤다. (+" + won(life, gain) + ")";
 	}
 
-	// 세상을 떠날 때 재산이 어떻게 나뉘었는지 (원작 상속: 유언장 · 나라별 법 · 빚)
-	// 유언으로 남길 곳 (원작 giveList · GIVE_N): 의료 일 → 병원비 기금, 가르친 일·대학 → 장학금, 그 밖 → 어린이 단체
-	private static final Map<String, String> GIVE_N = Map.of("med", "아픈 이웃의 병원비를 돕는 기금", "edu", "형편이 어려운 학생들의 장학금",
-			"child", "어린이를 돕는 단체");
+	// 세상을 떠날 때 재산이 어떻게 나뉘었는지 (유언장 · 나라별 법 · 빚)
+	// 유언으로 남길 곳: 의료 일 → 병원비 기금, 가르친 일·대학 → 장학금, 그 밖 → 어린이 단체
+	private static final Map<String, String> GIVE_N = Map.of("med", "치료비가 없는 환자를 돕는 기금", "edu", "가난한 학생을 위한 장학금",
+			"child", "아동 구호 단체");
 
 	private String giveKey(LifeDTO life) {
 		String j = life.getJobName() == null ? "" : life.getJobName();
@@ -8210,8 +8239,8 @@ public class EngineService {
 		return "첫째";
 	}
 
-	// 유언으로 남길 수 있는 몫 (원작 giveMax): 물려받을 배우자 · 자녀가 없거나 자유 유언 나라면 전부, 아니면 절반 (가족 몫 절반은 법이 지켜 줌)
-	//   원작 FREE_WILL 가운데 아시아 나라만 (이슬람 상속법 3분의 1 은 우리 엔진에 종교가 없어 뺌)
+	// 유언으로 남길 수 있는 몫: 물려받을 배우자 · 자녀가 없거나 자유 유언 나라면 전부, 아니면 절반 (가족 몫 절반은 법이 지켜 줌)
+	//   유류분 제도가 없는 아시아 나라만 (이슬람 상속법 3분의 1 은 우리 엔진에 종교가 없어 뺌)
 	private static final java.util.Set<String> FREE_WILL = java.util.Set.of("IND", "SGP", "HKG", "ISR");
 
 	private double giveMax(LifeDTO life) {
@@ -8219,7 +8248,7 @@ public class EngineService {
 		return !heirs || FREE_WILL.contains(life.getCurrentCountry()) ? 1 : 0.5;
 	}
 
-	// 유언장이 없으면 어떻게 나뉘는지 (원작 will 선택지 '쓰지 않고 법에 맡긴다' 아래 줄)
+	// 유언장이 없으면 어떻게 나뉘는지 (유언장 선택지 '법이 정한 대로 둔다' 아래 줄)
 	private String willLawSub(LifeDTO life) {
 		boolean sp = "Y".equals(life.getMarriedYn());
 		int k = life.getChildCount();
@@ -8227,18 +8256,18 @@ public class EngineService {
 			return "Y".equals(life.getParentAlive()) ? "부모님께 돌아감" : "형제자매와 친척에게 돌아감";
 		}
 		if (!sp) {
-			return k > 1 ? "자녀들이 똑같이 나눔" : "자녀가 모두 받음";
+			return k > 1 ? "자녀끼리 고르게 나눔" : "자녀가 모두 받음";
 		}
 		if (k > 0 && "KOR".equals(life.getCurrentCountry())) {
 			return "배우자 1.5 : 자녀 1씩";
 		}
 		if (k > 0 && "JPN".equals(life.getCurrentCountry())) {
-			return "배우자 절반, 자녀가 절반";
+			return "배우자와 자녀가 반씩";
 		}
 		return "법이 정한 몫대로";
 	}
 
-	// 유언장 문구의 빈칸: '구호 단체' → 남길 곳 이름, '{첫째}' → 첫째 이름, '{법}' · '{유류분}' · '{기부전부}' → 원작 선택지 문구
+	// 유언장 문구의 빈칸: '구호 단체' → 남길 곳 이름, '{첫째}' → 첫째 이름, '{법}' · '{유류분}' · '{기부전부}' → 선택지 문구
 	private String willWords(LifeDTO life, String t) {
 		if (t == null) {
 			return null;
@@ -8251,11 +8280,11 @@ public class EngineService {
 		}
 		if (t.contains("{유류분}")) {
 			// 자유 유언 나라는 자녀 몫을 법이 지켜 주지 않음 → 괄호째 뺌
-			t = FREE_WILL.contains(life.getCurrentCountry()) ? t.replace(" ({유류분})", "") : t.replace("{유류분}", "자녀 몫의 절반은 법이 지켜 줌");
+			t = FREE_WILL.contains(life.getCurrentCountry()) ? t.replace(" ({유류분})", "") : t.replace("{유류분}", "자녀 법정 몫의 절반은 보장됨");
 		}
 		if (t.contains("{기부전부}")) {
 			t = t.replace("{기부전부}", giveMax(life) >= 1
-					? "모두 구호 단체에 남긴다" + (life.getChildCount() > 0 ? " (자녀에게는 남기지 않음)" : "")
+					? "모두 구호 단체에 남긴다" + (life.getChildCount() > 0 ? " (자녀 몫 없음)" : "")
 					: "법이 허락하는 만큼 구호 단체에 남긴다 (가족의 몫 절반은 법이 지켜 줌)");
 		}
 		return t.replace("구호 단체", GIVE_N.get(giveKey(life)));
@@ -8269,8 +8298,8 @@ public class EngineService {
 			return null; // 아기·아이: 남긴 것도 갚을 빚도 없음 (0세에 '빚이 많아' 줄이 나왔음)
 		}
 		if (a <= 0) {
-			return kids > 0 ? "남긴 재산보다 빚이 많아 자녀들은 상속을 포기했다. 빚은 대물림되지 않았다."
-					: "남긴 재산보다 빚이 많아, 남은 것은 빚을 갚는 데 쓰였다.";
+			return kids > 0 ? "빚이 재산보다 커서 자녀들은 상속을 포기했다. 덕분에 빚을 떠안지는 않았다."
+					: "재산보다 빚이 많아 남은 것은 모두 채무를 정리하는 데 들어갔다.";
 		}
 		if (life.getCurrentAge() < 18 && !sp && kids == 0) {
 			// 아이·청소년: '배우자도 자녀도 없어'는 어색해서 (15세 사망에 나왔음)
@@ -8306,11 +8335,11 @@ public class EngineService {
 			case "home":
 				how = "집은 " + firstKidName(life) + "에게 가고, 나머지는 법이 정한 몫대로 나뉘었다.";
 				break;
-			default: // giveall (원작: 남길 수 있는 만큼)
+			default: // giveall (남길 수 있는 만큼)
 				how = giveMax(life) >= 1 ? "모두 " + to + "에 남겼다."
 						: "법이 허락하는 만큼인 절반을 " + to + "에 남기고, 나머지 절반은 가족에게 갔다.";
 			}
-			return amt + " " + at + "세에 쓴 유언장대로 나뉘었다. " + how;
+			return amt + " " + at + "세에 남긴 유언장에 따라 재산이 나뉘었다. " + how;
 		}
 		String cc = life.getCurrentCountry();
 		if (!heirs) {
@@ -8320,10 +8349,10 @@ public class EngineService {
 		}
 		if (sp && kids > 0) {
 			if ("KOR".equals(cc)) {
-				return amt + " 유언장이 없어 민법에 따라 나뉘었다. 배우자는 자녀 몫의 1.5배를 받았다 (민법 1009조).";
+				return amt + " 유언장이 없어 민법(1009조)대로 나눴다. 배우자는 자녀 한 명 몫의 1.5배를 받았다.";
 			}
 			if ("JPN".equals(cc)) {
-				return amt + " 유언장이 없어 일본 민법에 따라 배우자가 절반, 자녀들이 나머지 절반을 똑같이 나눴다.";
+				return amt + " 유언장이 없어 일본 법대로 배우자가 반을 갖고, 남은 반은 자녀들이 같은 몫으로 나눴다.";
 			}
 			return amt + " 유언장이 없어 법이 정한 몫대로 배우자와 자녀들에게 나뉘었다.";
 		}
@@ -8384,10 +8413,10 @@ public class EngineService {
 		}
 	}
 
-	// 원작 creditLimit: 빌릴 수 있는 돈 = 중위 소득 20% + 벌이(제도권 금융이면 전부, 아니면 30%) + 집값 80%
+	// 신용 한도: 빌릴 수 있는 돈 = 중위 소득 20% + 벌이(제도권 금융이면 전부, 아니면 30%) + 집값 80%
 	//   + 대학을 나왔고 제도권 금융이면 중위 소득 80% + 차가 있으면 차값 ($8,000) − 이미 진 빚
 	//   제도권 금융: 고소득·유럽 권역, 또는 1인당 GDP $15,000 넘는 나라에서 일하는 사람
-	//   (원작은 제도권 금융 나라면 가게 대출 한도가 없지만, 우리는 어디서나 한도를 둠: 빚이 많으면 더 못 빌림)
+	//   (가게 대출도 어디서나 한도를 둠: 빚이 많으면 더 못 빌림)
 	private double creditRoom(LifeDTO life, CountryStatDTO stat, double med) {
 		String g = groupOf(life.getCurrentCountry(), stat);
 		Double gdp = stat == null ? null : stat.getGdpPerCapita();
@@ -8395,7 +8424,7 @@ public class EngineService {
 				|| (gdp != null && gdp > 15000 && "EMPLOYED".equals(life.getJobStatus()));
 		double pay = Math.max(life.getIncome(), spouseIncomeOf(life));
 		String owns = life.getOwns() == null ? "" : life.getOwns();
-		double house = owns.contains("HOUSE") ? med * 5 * ("Y".equals(life.getIsUrban()) ? 1.4 : 0.7) : 0;
+		double house = owns.contains("HOUSE") ? basePrice(med, life) : 0;
 		boolean uni = "UNI".equals(life.getEduLevel()) || "GRAD".equals(life.getEduLevel());
 		double limit = med * 0.2 + pay * (formal ? 1 : 0.3) + house * 0.8 + (formal && uni ? med * 0.8 : 0)
 				+ (owns.contains("CAR") ? 8000 : 0);

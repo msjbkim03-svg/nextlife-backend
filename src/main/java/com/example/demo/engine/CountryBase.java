@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-// C03·C06 나라 기본값 (12/11 고도화: 원작 COUNTRY_TAB 대신 공개 통계로 직접 만든 값)
+// C03·C06 나라 기본값 (12/11 고도화: 공개 통계로 직접 만든 값)
 //   - 파일: resources/data/country_base.txt  (한 줄 = "나라,지역,지니,지니 출처,남녀 기대수명 차이,5~14세 사망 비율")
 //   - 지역: 세계은행 지역 분류 (eap · sa · eca · mena), 아프가니스탄·파키스탄은 2023년 전 분류(남아시아) 유지
 //   - 지니: 세계은행 Gini index (SI.POV.GINI, CC BY 4.0) 가장 최근 값, 없는 나라는 같은 지역 중간값

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-// C10 전쟁 연표 (12/11 고도화: 원작 ERA_WAR 대신 UCDP/PRIO 무력분쟁 자료로 직접 만든 연표)
+// C10 전쟁 연표 (12/11 고도화: UCDP/PRIO 무력분쟁 자료로 직접 만든 연표)
 //   - 파일: resources/data/war_years.txt  (한 줄 = "나라,연도,강도,전쟁 코드")
 //   - 강도 2 = 전쟁 (그해 전투 사망 1,000명 이상), 1 = 분쟁 (25~999명)
 //   - 1946~2025: UCDP/PRIO Armed Conflict Dataset v26.1 (CC BY 4.0), 1937~1945: 역사적 사실로 직접 적음

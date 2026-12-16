@@ -137,6 +137,23 @@
 		ORDER BY c.COMMENT_ID DESC
 	</select>
 
+	<!-- B01 꽃 알림: 꽃 남긴 회원이 지금 진행 중(PLAYING)인 인생의 모습 (회원당 최대 1개) — 없으면 null -->
+	<select id="selectGiverLook" parameterType="int" resultType="com.example.demo.memorial.MemorialGiverDTO">
+		SELECT l.GENDER      AS gender,
+		       l.CURRENT_AGE AS age,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAIR')    AS hair,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'CLOTHES') AS top,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAT')     AS hat,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'RIDE')    AS ride
+		FROM LIFE l
+		WHERE l.MEMBER_ID = #{memberId} AND l.STATUS = 'PLAYING'
+		  AND ROWNUM = 1
+	</select>
+
 	<select id="countMyCandle" parameterType="map" resultType="int">
 		SELECT COUNT(*) FROM MEMORIAL_TRIBUTE WHERE POST_ID = #{postId} AND MEMBER_ID = #{memberId}
 	</select>
@@ -152,7 +169,15 @@
 	</insert>
 
 	<update id="plusTributeCount" parameterType="int">
-		UPDATE MEMORIAL_POST SET TRIBUTE_COUNT = TRIBUTE_COUNT + 1 WHERE POST_ID = #{postId}
+		UPDATE MEMORIAL_POST SET TRIBUTE_COUNT = NVL(TRIBUTE_COUNT, 0) + 1 WHERE POST_ID = #{postId}
+	</update>
+
+	<delete id="deleteTribute" parameterType="map">
+		DELETE FROM MEMORIAL_TRIBUTE WHERE POST_ID = #{postId} AND MEMBER_ID = #{memberId}
+	</delete>
+
+	<update id="minusTributeCount" parameterType="int">
+		UPDATE MEMORIAL_POST SET TRIBUTE_COUNT = GREATEST(NVL(TRIBUTE_COUNT, 0) - 1, 0) WHERE POST_ID = #{postId}
 	</update>
 
 	<update id="plusViewCount" parameterType="int">

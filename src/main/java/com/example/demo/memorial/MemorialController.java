@@ -1,6 +1,10 @@
 package com.example.demo.memorial;
 
+import java.util.HashMap;
 import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.demo.chat.ChatBroadcaster;
 import com.example.demo.commons.JwtUtil;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,12 +29,33 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/memorials")
 public class MemorialController {
 
+	private static final Logger log = LoggerFactory.getLogger(MemorialController.class);
+
 	private MemorialService service;
 	private JwtUtil jwt;
+	private ChatBroadcaster broadcaster; // 꽃 알림을 웹소켓으로 (채팅과 같은 Redis 방송 길)
 
-	public MemorialController(MemorialService service, JwtUtil jwt) {
+	public MemorialController(MemorialService service, JwtUtil jwt, ChatBroadcaster broadcaster) {
 		this.service = service;
 		this.jwt = jwt;
+		this.broadcaster = broadcaster;
+	}
+
+	// 꽃 남기기/회수가 끝나면 → 이 전시를 보고 있는 모든 사람에게 새 꽃 수를 알림
+	//   주소: /topic/memorial/{인생 번호}
+	//   내용: { lifeId, tributeCount, action: "give" | "take", giver: 꽃 준 사람 캐릭터 모습 또는 null }
+	//   알림이 실패해도 꽃 저장은 이미 끝났으니 응답은 그대로 성공 (로그만 남김)
+	private void notifyFlower(int lifeId, int tributeCount, String action, MemorialGiverDTO giver) {
+		try {
+			Map<String, Object> body = new HashMap<>(); // giver 가 null 일 수 있어서 Map.of 대신 HashMap
+			body.put("lifeId", lifeId);
+			body.put("tributeCount", tributeCount);
+			body.put("action", action);
+			body.put("giver", giver);
+			broadcaster.send("/topic/memorial/" + lifeId, body);
+		} catch (RuntimeException e) {
+			log.warn("전시회 꽃 알림 실패 (lifeId={}): {}", lifeId, e.getMessage());
+		}
 	}
 
 	@GetMapping
@@ -89,7 +115,23 @@ public class MemorialController {
 			// 거의 동시에 두 번 누름 → DB PK(POST_ID, MEMBER_ID) 가 막아 줌 (저장이 먼저 실패해서 촛불 수 +1 은 실행되지 않음)
 			return ResponseEntity.badRequest().body(Map.of("message", "이미 촛불을 켰어요."));
 		}
-		return ResponseEntity.ok(Map.of("tributeCount", service.tributeCount(lifeId)));
+		int count = service.tributeCount(lifeId);
+		MemorialGiverDTO giver = service.giverLook(Integer.parseInt(memberId)); // 꽃 준 사람 캐릭터 (없으면 null)
+		notifyFlower(lifeId, count, "give", giver);
+		Map<String, Object> body = new HashMap<>();
+		body.put("tributeCount", count);
+		body.put("myCandle", true);
+		body.put("giver", giver);
+		return ResponseEntity.ok(body);
+	}
+
+	@DeleteMapping("/{lifeId}/candle")
+	public ResponseEntity<Map<String, Object>> cancelCandle(@PathVariable int lifeId, @RequestAttribute("memberId") String memberId) {
+		String error = service.cancelCandle(lifeId, Integer.parseInt(memberId));
+		if (error != null) return ResponseEntity.badRequest().body(Map.of("message", error));
+		int count = service.tributeCount(lifeId);
+		notifyFlower(lifeId, count, "take", null);
+		return ResponseEntity.ok(Map.of("tributeCount", count, "myCandle", false));
 	}
 
 	@PostMapping("/{lifeId}/comments")

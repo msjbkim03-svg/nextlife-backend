@@ -6760,9 +6760,9 @@ public class EngineService {
 				}
 				String t = g.getLogText();
 				// 전공
-				if (t.startsWith("전공으로 ")) {
+				if (t.startsWith("전공으로 ") || t.startsWith("전공 신청서의 ")) { // 12/16 새 문장
 					for (EngineChoice.Opt mo : EngineChoice.byKey("MAJOR").opts) {
-						if (t.startsWith(mo.results[0])) {
+						if (EngineChoice.began(t, mo.results[0])) {
 							s.major = mo.act.substring(6);
 						}
 					}
@@ -6792,7 +6792,7 @@ public class EngineService {
 				if (t.contains("도박을 끊었다")) {
 					s.gamb = false;
 				}
-				if (t.startsWith("매주 복권을 사기 시작했다")) {
+				if (t.startsWith("매주 복권을 사기 시작했다") || t.startsWith("주말마다 복권을 몇 장씩")) {
 					s.lotto = true;
 					s.lottoAt = g.getAge();
 				}
@@ -6800,14 +6800,16 @@ public class EngineService {
 					s.lotto = false;
 				}
 				if (t.startsWith("일을 줄여 시간제로 몇 해 더") || t.startsWith("몇 해 더 일하기로 했다") || t.startsWith("은퇴하지 않고 몇 해 더")
-						|| t.startsWith("정년 뒤 계약직으로")) {
+						|| t.startsWith("정년 뒤 계약직으로")
+						|| t.startsWith("주 사흘만 나가는 시간제로") || t.startsWith("책상을 비우지 않고 몇 해 더") || t.startsWith("정년 퇴임식을 마치고도 계약직으로")) { // 12/16 새 문장
 					s.retUntil = g.getAge() + 5;
 				}
 				if (t.contains("내 집을 마련했다")) {
 					markEngineDone(s, EngineChoice.byKey("BUYHOUSE"), g.getAge());
 				}
 				// 유언장 (남길 곳 이름이 문장에 들어가서 결과 문장 앞부분 비교로는 못 찾음)
-				if (t.startsWith("유언장을 썼다") || t.startsWith("유언장은 쓰지 않기로")) {
+				if (t.startsWith("유언장을 썼다") || t.startsWith("유언장은 쓰지 않기로")
+						|| t.startsWith("증인 앞에서 유언장에 서명했다") || t.startsWith("유언장 없이 지내기로")) { // 12/16 새 문장
 					markEngineDone(s, EngineChoice.byKey("WILL"), g.getAge());
 				}
 				// 집값이 크게 움직인 해 (5년에 한 번만 기록)
@@ -6836,7 +6838,7 @@ public class EngineService {
 				if (t.startsWith("결혼 상대 ")) {
 					s.spouseNoted = true;
 				}
-				if (t.startsWith("반려동물은 들이지 않기로 했다")) {
+				if (t.startsWith("반려동물은 들이지 않기로 했다") || t.startsWith("동물 식구는 들이지 않기로")) {
 					s.done.put("PET_ADOPT", 99);
 				}
 				if (t.startsWith(QUEST_DONE)) {
@@ -6847,12 +6849,12 @@ public class EngineService {
 					s.done.put(t.startsWith("대학원 ") ? "FEE_GRAD" : "FEE_UNI", g.getAge());
 				}
 				for (EngineChoice.Dec d : EngineChoice.ALL) {
-					if (d.failText != null && t.startsWith(d.failText)) {
+					if (d.failText != null && EngineChoice.began(t, d.failText)) {
 						markEngineDone(s, d, g.getAge());
 					}
 					for (EngineChoice.Opt o : d.opts) {
 						for (String res : o.results) {
-							if (t.startsWith(res)) {
+							if (EngineChoice.began(t, res)) { // 새 결과 문장 · 예전 결과 문장 둘 다
 								markEngineDone(s, d, g.getAge());
 								if (o.temper != null) {
 									s.temper = o.temper;

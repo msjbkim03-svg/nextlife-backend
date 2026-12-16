@@ -167,6 +167,29 @@ public class MemorialService {
 		return null;
 	}
 
+	// 꽃(촛불) 남기기 취소 — 내가 남긴 기록이 실제로 지워졌을 때만 숫자 -1 (동시 중복 요청 방어)
+	@Transactional
+	public String cancelCandle(int lifeId, int memberId) {
+		MemorialRoomDTO room = dao.selectRoom(lifeId);
+		if (room == null || room.getPostId() == null) {
+			return "열린 추모관이 아니에요.";
+		}
+		if (dao.deleteTribute(room.getPostId(), memberId) == 0) {
+			return "남긴 꽃이 없어요.";
+		}
+		dao.minusTributeCount(room.getPostId());
+		return null;
+	}
+
+	// 꽃 남긴 사람이 지금 하고 있는 인생의 캐릭터 모습 (진행 중인 인생이 없거나 못 읽으면 null → 화면은 기본 캐릭터)
+	public MemorialGiverDTO giverLook(int memberId) {
+		try {
+			return dao.selectGiverLook(memberId);
+		} catch (RuntimeException e) {
+			return null; // 모습을 못 읽어도 꽃 남기기 자체는 성공이므로 기본 캐릭터로
+		}
+	}
+
 	public int tributeCount(int lifeId) {
 		MemorialRoomDTO room = dao.selectRoom(lifeId);
 		return room == null ? 0 : room.getTributeCount();

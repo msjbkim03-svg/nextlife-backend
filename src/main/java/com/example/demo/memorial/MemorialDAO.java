@@ -55,6 +55,11 @@ public class MemorialDAO {
 		return mybatis.selectList("memorial.selectComments", postId);
 	}
 
+	// 꽃 남긴 회원의 진행 중 인생 모습 (없으면 null)
+	public MemorialGiverDTO selectGiverLook(int memberId) {
+		return mybatis.selectOne("memorial.selectGiverLook", memberId);
+	}
+
 	public int countMyCandle(int postId, int memberId) {
 		return mybatis.selectOne("memorial.countMyCandle", Map.of("postId", postId, "memberId", memberId));
 	}
@@ -69,6 +74,14 @@ public class MemorialDAO {
 
 	public int plusTributeCount(int postId) {
 		return mybatis.update("memorial.plusTributeCount", postId);
+	}
+
+	public int deleteTribute(int postId, int memberId) {
+		return mybatis.delete("memorial.deleteTribute", Map.of("postId", postId, "memberId", memberId));
+	}
+
+	public int minusTributeCount(int postId) {
+		return mybatis.update("memorial.minusTributeCount", postId);
 	}
 
 	public int plusViewCount(int postId) {

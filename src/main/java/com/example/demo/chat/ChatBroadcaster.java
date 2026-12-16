@@ -42,6 +42,7 @@ public class ChatBroadcaster implements MessageListener {
 	}
 
 	// destination 은 /topic/chat/... 주소, payload 는 ChatDTO · 명단(List) · ChatPlayerDTO
+	//   + /topic/memorial/{인생 번호} 꽃 알림 (payload 는 Map: lifeId · tributeCount · action)
 	public void send(String destination, Object payload) {
 		byte[] json = toJson(payload);
 		try {
@@ -59,7 +60,8 @@ public class ChatBroadcaster implements MessageListener {
 		int nl = body.indexOf('\n');
 		if (nl <= 0) return;
 		String destination = body.substring(0, nl);
-		if (!destination.startsWith("/topic/chat/")) return; // 채팅 주소만
+		// 채팅 주소 + 인생 전시회 꽃 알림 주소만
+		if (!destination.startsWith("/topic/chat/") && !destination.startsWith("/topic/memorial/")) return;
 		deliverLocal(destination, body.substring(nl + 1).getBytes(StandardCharsets.UTF_8));
 	}
 

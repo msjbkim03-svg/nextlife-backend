@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 // 채팅방 "듣기(구독)" 문지기
 // → /topic/chat/{나라} (… /players, /move) 는 지금 그 나라에서 살고 있는 사람만 들을 수 있음
+// → /topic/memorial/{인생 번호} 는 인생 전시회 꽃 알림이라 누구나 들을 수 있음 (로그인 안 해도 됨)
 // → 듣기 허락이 안 되면 null 을 돌려줘서 구독을 조용히 버림 (연결은 그대로)
 @Component
 public class ChatSubscribeGuard implements ChannelInterceptor {
@@ -36,6 +37,11 @@ public class ChatSubscribeGuard implements ChannelInterceptor {
 		String[] parts = dest.split("/");   // ["", "topic", "chat", "KOR", …]
 		String token = acc.getFirstNativeHeader("token");
 		String guestToken = acc.getFirstNativeHeader("guestToken");
+
+		// B01 인생 전시회 꽃 알림 /topic/memorial/{인생 번호}: 누구나 (번호가 숫자일 때만)
+		if (parts.length == 4 && "topic".equals(parts[1]) && "memorial".equals(parts[2])) {
+			return parts[3].matches("\\d{1,10}") ? message : null;
+		}
 
 		// C11 AI 서술 알림 /topic/narrate/{인생 번호}: 내 인생일 때만 허락
 		if (parts.length == 4 && "topic".equals(parts[1]) && "narrate".equals(parts[2])) {

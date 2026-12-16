@@ -500,7 +500,7 @@ public class EventService {
 			}
 			EventResultDTO r = buildResult(t, e, life.getName(), age, year, life.getCurrentCountry());
 			if ("LE_LOVE_MEET".equals(e.getEventId()) && expIds.contains("LE_LOVE_MEET")) {
-				r.setLogText(year + "년, 다시 마음이 가는 사람이 생겼다."); // 두 번째 만남부터는 다른 문장
+				r.setLogText(year + "년, 한동안 닫아 두었던 마음에 다시 누군가가 들어왔다."); // 두 번째 만남부터는 다른 문장
 			}
 			results.add(r);
 		}
@@ -551,7 +551,7 @@ public class EventService {
 			if (!success) {
 				wealth = applyFail(group, r, wealth); // 종류별 실패 효과
 				if ("CRIME".equals(group)) {
-					text = text + " 징역 " + r.getPrisonYears() + "년을 선고받았다.";
+					text = text + " 징역 " + r.getPrisonYears() + "년이 선고됐다. 재판이 끝나자 손목에 수갑이 채워졌다.";
 				}
 			}
 			r.setResultAction(afterAction(c.getResultAction(), success)); // 엔진에 보낼 상태 변화
@@ -582,13 +582,13 @@ public class EventService {
 
 	// 종류별 결과 문장 [성공, 실패]
 	private static final Map<String, String[]> SUCCESS_TEXT = Map.of("INVEST",
-			new String[] { " 투자는 성공적이었다.", " 하지만 투자는 실패해 손해를 봤다." }, "PROTEST",
-			new String[] { " 함께한 사람들과 변화를 이끌어 냈다.", " 하지만 진압 과정에서 크게 다쳤다." }, "ENLIST",
-			new String[] { " 무사히 살아 돌아왔다.", " 하지만 전투 중 크게 다쳤다." }, "COUNSEL",
-			new String[] { " 서로를 다시 이해하게 되었다.", " 하지만 끝내 마음을 돌리지 못하고 헤어졌다." }, "TREAT",
-			new String[] { " 치료가 잘 되어 몸을 회복했다.", " 하지만 치료가 듣지 않아 병이 깊어졌다." }, "KIDTREAT",
-			new String[] { " 다행히 아이는 무사히 나았다.", " 하지만 아이는 오래 앓으며 크게 고생했다." }, "CRIME", new String[] {
-					" 약속한 큰돈은 끝내 들어오지 않았다. 손에 쥔 건 몇 주 치 벌이뿐이었고, 그날 이후 문 두드리는 소리에 자주 잠을 깼다.", " 하지만 붙잡혀 재판을 받았다." });
+			new String[] { " 몇 해 뒤 넣은 돈이 제법 불어나 있었다.", " 하지만 기대와 달리 돈이 줄줄이 새어 나가 손해만 남았다." }, "PROTEST",
+			new String[] { " 함께 외친 목소리가 끝내 세상을 움직였다.", " 하지만 진압에 밀려 넘어지며 크게 다쳤다." }, "ENLIST",
+			new String[] { " 싸움이 끝나고 무사히 고향 땅을 다시 밟았다.", " 하지만 포탄 파편에 맞아 크게 다쳤다." }, "COUNSEL",
+			new String[] { " 서로의 속마음을 끝까지 들은 뒤로 식탁에 다시 대화가 오갔다.", " 하지만 벌어진 틈은 좁혀지지 않았고, 둘은 끝내 헤어졌다." }, "TREAT",
+			new String[] { " 꾸준히 치료를 받은 끝에 다시 자리를 털고 일어났다.", " 하지만 약이 듣지 않아 병은 더 깊어졌다." }, "KIDTREAT",
+			new String[] { " 며칠 밤을 새운 끝에 아이 열이 내리고 웃음이 돌아왔다.", " 하지만 아이는 오래 앓아누워 한동안 힘든 날을 보냈다." }, "CRIME", new String[] {
+					" 약속한 큰돈은 끝내 들어오지 않았다. 손에 쥔 건 몇 주 치 벌이뿐이었고, 그날 이후 문 두드리는 소리에 자주 잠을 깼다.", " 하지만 경찰에 붙잡혀 법정에 섰다." });
 
 	// 결과 종류 묶기: TREAT_HOSPITAL, TREAT_HOME, TREAT_LOAN → TREAT / KIDTREAT_* →
 	// KIDTREAT (아이 치료)

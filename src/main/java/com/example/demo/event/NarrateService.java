@@ -193,6 +193,10 @@ public class NarrateService {
 		text = text.replace("\n", " ").replace("\"", "").trim();
 		if (text.isEmpty() || text.length() > MAX_LEN)
 			return null;
-		return text;
+		// 12/14: AI가 기본 문구의 조사 표기(은(는)·이(가))나 {이름} 같은 자리 표시를 그대로 베껴 쓸 때가 있음
+		//   ('라훌 굽타은(는)'이 기록에 남았음) → 조사는 받침에 맞게 고치고, 자리 표시가 남았으면 기본 문구 사용
+		if (text.contains("{") || text.contains("}"))
+			return null;
+		return Josa.apply(text);
 	}
 }

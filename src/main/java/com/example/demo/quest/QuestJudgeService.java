@@ -58,10 +58,16 @@ public class QuestJudgeService {
 		boolean graduated = "GRADUATED".equals(life.get("SCHOOL_STATUS"));
 
 		switch (type) {
-		case "AGE_EXP": { // 태어난 나라·연대 기대수명보다 N년 더 살기
-			Map<String, Object> stat = qDAO.selectStatForJudge((String) life.get("BIRTH_COUNTRY"), birthYear / 10 * 10);
-			double le = (stat == null || stat.get("LIFE_EXPECTANCY") == null) ? 70
-					: num(stat.get("LIFE_EXPECTANCY")).doubleValue();
+		case "AGE_EXP": { // 이 세대 기대수명보다 N년 더 살기 (12/11 동현님 재보정: 살아가는 해마다 그해 생명표, 없으면 태어난 연대 기대수명)
+			Double cohort = com.example.demo.engine.RealLifeTable.cohortLe((String) life.get("BIRTH_COUNTRY"), (String) life.get("GENDER"), birthYear);
+			double le;
+			if (cohort != null) {
+				le = cohort;
+			} else {
+				Map<String, Object> stat = qDAO.selectStatForJudge((String) life.get("BIRTH_COUNTRY"), birthYear / 10 * 10);
+				le = (stat == null || stat.get("LIFE_EXPECTANCY") == null) ? 70
+						: num(stat.get("LIFE_EXPECTANCY")).doubleValue();
+			}
 			return deathAge - le >= Double.parseDouble(target);
 		}
 		case "AGE": // N세 이상 살기

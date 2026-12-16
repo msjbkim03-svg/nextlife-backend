@@ -1,6 +1,6 @@
 package com.example.demo.engine;
 
-// C03 진행 화면 '가족과 삶' 한 줄 (원작처럼 역할 | 이름 · 나이 · 덧붙임 · 사이 <small>직업</small>)
+// C03 진행 화면 '가족과 삶' 한 줄 (역할 | 이름 · 나이 · 덧붙임 · 사이 <small>직업</small>)
 // 저장하지 않고 인생 번호로 늘 같게 만들어 냄 (EngineService.family)
 public class FamilyMemberDTO {
 	private String role;    // 어머니, 아버지, 형제자매, 배우자, 아들, 딸, 친구, 손주

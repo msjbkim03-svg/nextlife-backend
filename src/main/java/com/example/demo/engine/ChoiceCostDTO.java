@@ -1,7 +1,7 @@
 package com.example.demo.engine;
 
 // C09 큰돈 드는 선택지(집·땅·가게·투자)의 비용 (화면에 "필요한 돈 · 내 돈 · 대출"로 보여 주고, 모자라면 고를 수 없음)
-// EngineService.costOf 가 계산 (원작: 집값 = 중위 소득 × 5, 도시 ×1.4 / 시골 ×0.7, 대출은 집값의 80%까지)
+// EngineService.costOf 가 계산 (집값 = 중위 소득 × 5.2, 도시 ×1.38 / 시골 ×0.64, 대출은 집값의 80%까지)
 public class ChoiceCostDTO {
 	private int choiceId;     // 선택지 번호
 	private String kind;      // HOUSE(집·땅), BUSINESS(가게), STOCK(주식·투자)

@@ -11,12 +11,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 // C03 인생 기록 보강: 해마다 그 사람의 처지(나이·학교·일·가족·형편·능력치·집중·나라·시대)에 맞는 일상 몇 줄
-// 원작(1in8b)처럼 큰 사건이 없는 해에도 "그해에 무엇을 하며 지냈는지"가 기록에 남게 함
-// - 원작 200명 시뮬 기준: 한 해 평균 4~5줄 (0~5세 3.6줄, 6~12세 4.6줄, 13~18세 5.5줄, 어른 5줄, 노년 4줄)
-//   → 이벤트(C09·C10, 장윤아님)·진학 기록과 합쳐서 비슷한 양이 되게 일상 줄 수를 정함
+// 큰 사건이 없는 해에도 "그해에 무엇을 하며 지냈는지"가 기록에 남게 함
+// - 한 해 기록이 너무 비거나 넘치지 않게: 이벤트(C09·C10, 장윤아님)·진학 기록과 합쳐 한 해 4~5줄쯤 되게 일상 줄 수를 정함
 // - 문장 대부분은 능력치·돈에 영향 없음. 경조사(결혼식 축의금·부조금·돌잔치 등)만 돈이 나감 (cost)
 //   cost = 그 나라 중위 소득 대비 비율, 실제 금액·차감은 EngineService.storyLines 가 계산
-//   (원작: 친구 결혼식 = 중위 소득 × 0.8% × (내 소득/중위)^0.3, 벌이가 없거나 빚이 있으면 음식 준비만 거듦)
+//   (12/11 한국 체감 기준으로 다시 맞춤: 중위 소득 약 2,900만 원일 때 친구 결혼식 축의금 11만 원쯤 = 0.4%,
+//    벌이에 따라 spendScale 로 늘고 줄며, 벌이가 없거나 빚이 있으면 음식 준비만 거듦)
 // - 결혼·출산·사망·이민·실직 같은 사건 문장은 이벤트와 겹치지 않게 넣지 않음
 // - 시대 문장(TV·전화·컴퓨터·인터넷·스마트폰)은 그 물건이 흔해진 해부터, 세계 소식은 그해에 한 번
 final class EngineStory {
@@ -130,32 +130,32 @@ final class EngineStory {
 			new Line("baby_hold", 0, 2, 2, l -> rural(l) && !rich(l) && lowGdp(l), "어른들이 밭일을 하는 동안 할머니 등에 업혀 지냈다."),
 			new Line("baby_story", 1, 3, 2, l -> parents(l), "잠들기 전마다 부모님이 옛이야기를 들려주셨다."),
 			new Line("baby_play", 2, 2, 2, ANY, "흙 한 줌, 나뭇가지 하나로 한나절을 놀았다."),
-			new Line("baby_mud", 2, 4, 2, ANY, "흙장난을 하다 옷을 다 버렸다."),
-			new Line("baby_climb", 2, 4, 2, ANY, "높은 곳만 보면 기어 올라가 어른들이 가슴을 쓸어내렸다."),
+			new Line("baby_mud", 2, 4, 2, ANY, "모래밭에서 뒹굴다 온몸이 흙투성이가 되어 돌아왔다."),
+			new Line("baby_climb", 2, 4, 2, ANY, "식탁이며 담장이며 올라갈 수 있는 곳은 다 올라가 보았다. 어른들은 눈을 뗄 수가 없었다."),
 			new Line("baby_why", 2, 4, 2, ANY, "눈에 보이는 것마다 ‘왜?’라고 물었다."),
 			new Line("baby_sick", 1, 3, 2, l -> l.getHealth() < 70 && parents(l), "열이 올라 며칠을 앓았다. 어머니가 밤새 곁을 지켰다."),
 			new Line("baby_diarrhea", 0, 4, 2, l -> poor(l) && lowGdp(l) && l.getHealth() < 75, "설사병으로 며칠을 앓았다. 끓인 물과 소금물로 겨우 회복했다."),
 
 			// ── 어린 시절 (3~5세) ──
 			new Line("kid_holiday", 3, 12, 3, ANY, "{명절}에 온 식구가 모여 음식을 나눠 먹었다."),
-			new Line("kid_outside", 3, 9, 3, ANY, "동네 아이들과 해가 질 때까지 뛰어놀았다."),
+			new Line("kid_outside", 3, 9, 3, ANY, "골목 아이들과 술래잡기를 하다 저녁 부르는 소리에야 집에 들어갔다."),
 			new Line("kid_book", 3, 6, 2, l -> l.getWealthClass() >= 3, "그림책 한 권을 닳도록 넘겨 보았다."),
 			new Line("kid_stones", 3, 7, 2, l -> poor(l), "장난감이 없어 돌멩이와 빈 병으로 놀이를 만들어 냈다."),
 			new Line("kid_snack", 3, 7, 2, ANY, "시장에 따라갔다가 군것질거리를 하나 얻어먹었다."),
 			new Line("kid_fall", 3, 9, 2, ANY, "뛰다가 넘어져 무릎이 까졌다. 다음 날 또 뛰어다녔다."),
-			new Line("kid_bday5", 5, 5, 3, ANY, "다섯 번째 생일을 맞았다."),
+			new Line("kid_bday5", 5, 5, 3, ANY, "어느새 다섯 살이 되었다. 손가락 다섯 개를 펴 보이며 자랑했다."),
 			new Line("kid_dream", 5, 8, 2, ANY, "커서 무엇이 되고 싶냐는 물음에 날마다 다른 대답을 했다."),
-			// 유치원 (원작 kinder): 잘사는 나라거나, 집이 넉넉하면 조금 가난한 나라에서도
+			// 유치원: 잘사는 나라거나, 집이 넉넉하면 조금 가난한 나라에서도
 			new Line("kid_kinder", 3, 5, 3, l -> gdp(l) > 4000 || l.getWealthClass() >= 4 && gdp(l) > 1300 || l.getWealthClass() >= 5 && gdp(l) > 800, "유치원에 다니며 처음으로 단체 생활을 배웠다."),
-			// ── 집안 형편 (원작 fam_room · fam_trip · fam_maid · fam_room1 · fam_clothes · hungry · kid_academy) ──
-			new Line("fam_maid", 1, 6, 2, l -> l.getWealthClass() >= 5 && gdp(l) < 25000, "집에 살림과 아이 돌보기를 도와주는 사람이 있었다."),
-			new Line("fam_room", 6, 11, 2, l -> rich(l) && (gdp(l) > 3000 || l.getWealthClass() >= 5), "처음으로 내 방이 생겼다."),
-			new Line("fam_trip", 5, 14, 2, l -> rich(l) && (gdp(l) > 4000 || l.getWealthClass() >= 5), "방학에 가족과 함께 여행을 다녀왔다."),
-			new Line("fam_room1", 2, 12, 2, l -> poor(l) && !rural(l) && gdp(l) < 12000, "온 가족이 방 한 칸에서 함께 먹고 잤다."),
-			new Line("fam_clothes", 4, 12, 2, l -> poor(l) && gdp(l) < 6000, "새 옷은 명절에나 한 벌 생겼다."),
-			new Line("fam_hungry", 0, 17, 2, l -> poor(l) && gdp(l) < 1800, "흉작으로 식구들이 하루 한 끼로 버텼다."),
+			// ── 집안 형편 ──
+			new Line("fam_maid", 1, 6, 2, l -> l.getWealthClass() >= 5 && gdp(l) < 25000, "집안일과 아이 보는 일을 거들어 주는 일꾼이 함께 지냈다."),
+			new Line("fam_room", 6, 11, 2, l -> rich(l) && (gdp(l) > 3000 || l.getWealthClass() >= 5), "작아도 문을 닫을 수 있는 나만의 방을 갖게 되었다."),
+			new Line("fam_trip", 5, 14, 2, l -> rich(l) && (gdp(l) > 4000 || l.getWealthClass() >= 5), "방학을 맞아 온 가족이 짐을 싸서 며칠 바람을 쐬고 왔다."),
+			new Line("fam_room1", 2, 12, 2, l -> poor(l) && !rural(l) && gdp(l) < 12000, "식구 모두가 좁은 방 하나에서 밥 먹고 이불을 폈다."),
+			new Line("fam_clothes", 4, 12, 2, l -> poor(l) && gdp(l) < 6000, "옷은 대부분 물려 입었고, 새것은 명절 무렵에야 겨우 얻었다."),
+			new Line("fam_hungry", 0, 17, 2, l -> poor(l) && gdp(l) < 1800, "농사를 망친 해라 식구들은 끼니를 줄여 가며 겨울을 났다."),
 			new Line("kid_academy", 9, 13, 3, l -> enrolled(l) && CRAM_CC.contains(l.getCurrentCountry()) && l.getWealthClass() >= 2 && gdp(l) > 2500,
-					"학교가 끝나면 학원 두 곳을 돌고, 깜깜해져서야 집에 돌아왔다."),
+					"수업이 끝나도 학원을 몇 군데 들르느라 별이 뜬 뒤에야 현관문을 열었다."),
 			new Line("kid_grandpa", 3, 8, 2, ANY, "할아버지가 몰래 사탕을 쥐여 주셨다."),
 			new Line("kid_draw", 3, 7, 2, ANY, "크레파스를 쥐기만 하면 시간 가는 줄 몰랐다. 벽에도 그림을 그려 혼이 났다."),
 			new Line("kid_animal", 3, 8, 2, l -> rural(l), "마당의 닭과 개를 쫓아다니며 놀았다."),
@@ -165,7 +165,7 @@ final class EngineStory {
 			new Line("kid_rain", 3, 9, 2, ANY, "비 오는 날 웅덩이마다 뛰어들어 신발이 젖었다."),
 
 			// ── 학교 다니는 아이 (6~14세) ──
-			new Line("sch_pass", 6, 18, 3, l -> enrolled(l) && l.getKnowledge() >= 35 && l.getKnowledge() < 65, "평범한 성적으로 한 학년을 마쳤다."),
+			new Line("sch_pass", 6, 18, 3, l -> enrolled(l) && l.getKnowledge() >= 35 && l.getKnowledge() < 65, "눈에 띄지도 뒤처지지도 않은 성적표를 받고 학년을 올라갔다."),
 			new Line("sch_good", 6, 18, 3, l -> enrolled(l) && l.getKnowledge() >= 65, "좋은 성적으로 한 학년을 마쳤다. 선생님께 칭찬을 들었다."),
 			new Line("sch_hard", 6, 18, 3, l -> enrolled(l) && l.getKnowledge() < 35, "수업을 따라가기가 벅찼다. 숙제를 붙들고 늦게까지 앉아 있었다."),
 			new Line("sch_friend", 6, 16, 2, l -> l.getRelation() >= 55, "마음이 잘 맞는 단짝 친구가 생겼다."),
@@ -198,7 +198,7 @@ final class EngineStory {
 			// ── 십대 (12~19세) ──
 			new Line("teen_grow", 12, 15, 2, ANY, "키가 부쩍 자라 지난해 옷이 맞지 않았다."),
 			new Line("teen_voice", 12, 15, 2, l -> "M".equals(l.getGender()), "목소리가 갈라지기 시작했다. 친구들이 놀렸다."),
-			new Line("teen_crush", 13, 19, 2, ANY, "동네 친구에게 설렘을 느꼈다. 아무에게도 말하지 않았다."),
+			new Line("teen_crush", 13, 19, 2, ANY, "자꾸 눈길이 가는 친구가 생겼다. 그 마음은 일기장에만 적어 두었다."),
 			new Line("teen_letter", 14, 19, 1, ANY, "밤새 고쳐 쓴 편지를 끝내 전하지 못했다."),
 			new Line("teen_parent", 13, 19, 2, l -> parents(l), "진로 문제로 부모님과 말다툼을 했다."),
 			new Line("teen_door", 13, 17, 2, l -> parents(l), "방문을 닫고 혼자 있는 시간이 늘었다. 부모님은 서운해하셨다."),
@@ -221,8 +221,8 @@ final class EngineStory {
 			new Line("era_pc", 10, 60, 2, l -> l.getWealthClass() >= 3 && !rural(l) && yr(l) < 2012, "내 컴퓨터가 생겼다. 밤늦도록 화면 앞을 떠나지 않았다.", 0, 1995),
 			new Line("era_net", 10, 70, 2, ANY, "처음으로 인터넷에 접속했다. 세상이 넓어졌다.", 0, 2002),
 			// 휴대전화는 스마트폰이 흔해지기 전(2013년 전)까지만, 돈 쓰기로 이미 산 사람은 빼고
-			new Line("era_mobile", 13, 75, 2, l -> l.getBirthYear() + l.getCurrentAge() < 2013 && !owns(l, "CELL") && !owns(l, "PHONE"), "처음으로 휴대전화가 생겼다.", 0, 2005),
-			// 첫 스마트폰은 이야기 한 줄이 아니라 EngineService.phoneYear 에서 흔해진 해에 바로 장만 (원작식)
+			new Line("era_mobile", 13, 75, 2, l -> l.getBirthYear() + l.getCurrentAge() < 2013 && !owns(l, "CELL") && !owns(l, "PHONE"), "주머니에 들어가는 전화기를 손에 넣었다. 자꾸만 꺼내 보았다.", 0, 2005),
+			// 첫 스마트폰은 이야기 한 줄이 아니라 EngineService.phoneYear 에서 흔해진 해에 바로 장만
 			new Line("era_video", 20, 90, 2, ANY, "멀리 사는 가족과 영상 통화로 얼굴을 보며 이야기했다.", 0, 2016),
 
 			// ── 대학생 ──
@@ -240,7 +240,7 @@ final class EngineStory {
 			new Line("work_commute", 18, 64, 2, l -> working(l) && !rural(l), "출퇴근길 버스와 지하철은 늘 붐볐다."),
 			new Line("work_farm", 16, 70, 2, l -> working(l) && farmer(l), "날씨를 살피며 한 해 농사를 지었다."),
 			new Line("work_harvest", 16, 75, 2, l -> farmer(l), "올해는 풍년이었다. 창고가 그득해 마음이 든든했다."),
-			new Line("work_drought", 16, 75, 2, l -> farmer(l), "비가 너무 적어 수확이 줄었다."),
+			new Line("work_drought", 16, 75, 2, l -> farmer(l), "가뭄이 길어 거둔 곡식이 예년만 못했다."),
 			new Line("work_learn", 18, 64, 3, l -> focus(l, "SELF_DEV") && working(l), "퇴근 뒤에 짬을 내어 새로운 것을 배웠다."),
 			new Line("self_learn", 15, 64, 3, l -> focus(l, "SELF_DEV") && !working(l) && !enrolled(l), "책과 강의를 붙들고 혼자 새로운 것을 배웠다."),
 			new Line("work_overtime", 22, 60, 2, l -> working(l) && focus(l, "WORK"), "야근이 이어져 집에는 잠만 자러 들어갔다."),
@@ -249,27 +249,27 @@ final class EngineStory {
 			new Line("jobless_day", 16, 64, 2, l -> jobless(l) && poor(l) && !serving(l), "그날그날 일거리를 얻어 하루를 버텼다."),
 
 			// ── 경조사 (돈이 나감) ──
-			new Line("cer_wedding", 22, 45, 3, l -> hasMoney(l), "친구의 결혼식에 다녀왔다. 축의금을 냈다. | 오랜 친구가 결혼해 축의금을 들고 식장에 갔다. | 친구 결혼식에서 사회를 봐 달라는 부탁을 받았다.", 0.008, 0),
-			new Line("cer_wedding2", 25, 65, 2, l -> hasMoney(l) && employee(l), "직장 동료의 결혼식에 다녀왔다. | 직장 후배의 결혼식에 가서 축하 인사를 건넸다. | 회사 사람들과 함께 동료의 결혼식에 다녀왔다.", 0.006, 0),
-			new Line("cer_wedding0", 18, 45, 2, l -> !hasMoney(l), "친구의 결혼식에 가서 음식 준비를 거들었다."),
-			new Line("cer_funeral", 30, 90, 2, l -> hasMoney(l), "친척 장례에 다녀와 부조금을 냈다. | 먼 친척 어른의 장례식에 가서 조의를 표했다. | 지인의 부모님 장례식에 다녀왔다. | 오래 알고 지낸 이웃의 장례식에 다녀왔다.", 0.006, 0),
+			new Line("cer_wedding", 22, 45, 3, l -> hasMoney(l), "친구의 결혼식에 다녀왔다. 축의금을 냈다. | 오랜 친구가 결혼해 축의금을 들고 식장에 갔다. | 친구 결혼식에서 사회를 봐 달라는 부탁을 받았다.", 0.004, 0),
+			new Line("cer_wedding2", 25, 65, 2, l -> hasMoney(l) && employee(l), "직장 동료의 결혼식에 다녀왔다. | 직장 후배의 결혼식에 가서 축하 인사를 건넸다. | 회사 사람들과 함께 동료의 결혼식에 다녀왔다.", 0.0025, 0),
+			new Line("cer_wedding0", 18, 45, 2, l -> !hasMoney(l), "축의금 대신 친구 혼례 잔치의 부엌일을 도우며 마음을 전했다."),
+			new Line("cer_funeral", 30, 90, 2, l -> hasMoney(l), "친척 장례에 다녀와 부조금을 냈다. | 먼 친척 어른의 장례식에 가서 조의를 표했다. | 지인의 부모님 장례식에 다녀왔다. | 오래 알고 지낸 이웃의 장례식에 다녀왔다.", 0.003, 0),
 			new Line("cer_baby", 25, 45, 2, l -> hasMoney(l), "친구 아이의 돌잔치에 다녀왔다. | 친척 아이의 돌잔치에 가서 작은 선물을 건넸다.", 0.004, 0),
 			new Line("cer_holiday", 25, 70, 2, l -> hasMoney(l) && parents(l) && !had(l.getLifeId(), "par_live")
 					&& (married(l) || owns(l, "INDEP") || owns(l, "HOUSE")), // 부모님과 같이 사는 미혼에겐 안 나옴 (11/30 윤아님 독립 기능)
 					"{명절}에 부모님 댁에 선물과 용돈을 챙겨 갔다. | {명절}에 부모님께 드릴 선물을 사 들고 집에 갔다. | {명절}에 부모님 댁에 들러 용돈을 드리고 왔다.", 0.008, 0),
 			new Line("cer_reunion", 30, 80, 2, l -> hasMoney(l), "동창 모임에 나가 회비를 내고 옛이야기로 밤을 새웠다. | 오랜만에 열린 동창회에서 옛 친구들의 얼굴을 봤다. | 학창 시절 친구들과 모여 밥을 먹으며 서로 사는 이야기를 나눴다.", 0.003, 0),
 			new Line("cer_kidschool", 30, 55, 2, l -> l.getChildCount() > 0 && hasMoney(l), "아이 학원비와 책값이 꽤 들었다. | 새 학기라 아이 교복과 책을 사느라 돈이 들었다. | 아이 수업료를 내고 나니 살림이 빠듯했다.", 0.02, 0),
-			// 원작 살림 지출 (원작 500명 기록의 중간값을 그 나라 중위 소득 비율로 맞춤: 치과 −7만, 가전 −37만, 배관 −61만 원 …)
-			new Line("exp_dentist", 25, 80, 2, l -> hasMoney(l), "이가 아파 치과에 다녀왔다.", 0.01, 0),
-			new Line("exp_appliance", 25, 85, 2, l -> hasMoney(l) && owns(l, "TV"), "냉장고가 고장 나 고치는 데 돈이 들었다.", 0.05, 1965),
-			new Line("exp_tv", 25, 85, 1, l -> hasMoney(l) && owns(l, "TV"), "텔레비전이 고장 나 새로 들였다.", 0.05, 1970),
-			new Line("exp_pipe", 28, 85, 1, l -> hasMoney(l) && !rural(l) && owns(l, "HOUSE"), "집 배관이 터져 수리를 맡겼다.", 0.08, 0),
+			// 살림 지출 (12/11 한국 체감 값으로 어림: 중위 소득 약 2,900만 원 기준 - 치과 20만 · 냉장고 수리 35만 · TV 100만 · 배관 70만 · 지붕 170만 · 차 수리 70만 원 …)
+			new Line("exp_dentist", 25, 80, 2, l -> hasMoney(l), "이가 아파 치과에 다녀왔다.", 0.007, 0),
+			new Line("exp_appliance", 25, 85, 2, l -> hasMoney(l) && owns(l, "TV"), "냉장고가 고장 나 고치는 데 돈이 들었다.", 0.012, 1965),
+			new Line("exp_tv", 25, 85, 1, l -> hasMoney(l) && owns(l, "TV"), "화면이 나가 버린 텔레비전을 바꾸느라 목돈이 나갔다.", 0.035, 1970),
+			new Line("exp_pipe", 28, 85, 1, l -> hasMoney(l) && !rural(l) && owns(l, "HOUSE"), "집 배관이 터져 수리를 맡겼다.", 0.025, 0),
 			new Line("exp_roof", 28, 85, 1, l -> hasMoney(l) && rural(l) && owns(l, "HOUSE"), "비가 새서 지붕을 고쳤다.", 0.06, 0),
-			new Line("exp_car", 30, 75, 1, l -> hasMoney(l) && owns(l, "CAR"), "자동차가 고장 나 정비소에 맡겼다.", 0.12, 1980),
-			new Line("exp_trip", 28, 70, 2, l -> hasMoney(l) && married(l), "형제 가족과 함께 여행을 다녀왔다.", 0.025, 1975),
-			new Line("exp_parent_hosp", 35, 70, 2, l -> hasMoney(l) && parents(l), "부모님 병원비를 형제들과 나눠 냈다.", 0.04, 0),
-			new Line("exp_glasses", 45, 80, 1, l -> hasMoney(l), "글씨가 흐려 돋보기를 맞췄다.", 0.002, 0),
-			new Line("exp_cane", 72, 99, 1, l -> hasMoney(l), "무릎이 시려 지팡이를 하나 샀다.", 0.003, 0),
+			new Line("exp_car", 30, 75, 1, l -> hasMoney(l) && owns(l, "CAR"), "자동차가 고장 나 정비소에 맡겼다.", 0.025, 1980),
+			new Line("exp_trip", 28, 70, 2, l -> hasMoney(l) && married(l), "형제네 식구들과 함께 짧은 나들이를 떠났다.", 0.017, 1975),
+			new Line("exp_parent_hosp", 35, 70, 2, l -> hasMoney(l) && parents(l), "부모님 병원비를 형제들과 나눠 냈다.", 0.035, 0),
+			new Line("exp_glasses", 45, 80, 1, l -> hasMoney(l), "글씨가 흐려 돋보기를 맞췄다.", 0.0025, 0),
+			new Line("exp_cane", 72, 99, 1, l -> hasMoney(l), "무릎이 시려 지팡이를 하나 샀다.", 0.001, 0),
 
 			// ── 가족 ──
 			new Line("fam_walk", 20, 90, 2, l -> married(l), "배우자와 저녁을 먹으며 하루 있었던 일을 이야기했다."),
@@ -281,41 +281,41 @@ final class EngineStory {
 			new Line("fam_oldparents", 35, 65, 2, l -> parents(l), "부모님이 부쩍 늙으신 것 같아 마음이 쓰였다."),
 			new Line("fam_holiday", 13, 99, 3, ANY, "{명절}에 식구들이 모여 오랜만에 이야기꽃을 피웠다. | {명절}에 온 식구가 둘러앉아 명절 음식을 나눠 먹었다. | {명절}에 오랜만에 친척들이 한자리에 모였다. | {명절}에 집 안이 오랜만에 북적였다. | {명절}에 명절 음식 냄새가 온 집에 가득했다. | {명절}에 식구들과 조용히 쉬며 한 해를 돌아봤다."),
 			new Line("fam_friend", 20, 99, 2, ANY, "한동안 연락이 뜸했던 오랜 친구와 다시 만나 서로 사는 이야기를 나눴다. | 연락이 끊겼던 옛 친구에게서 반가운 소식이 왔다. | 오랜 친구와 함께 짧은 여행을 다녀왔다."),
-			new Line("fam_sibling", 20, 80, 2, ANY, "형제자매와 크게 다퉜다가 몇 달 만에 화해했다."),
-			new Line("fam_neighbor", 25, 95, 3, l -> l.getRelation() >= 45, "형편이 어려운 이웃에게 음식을 나눴다."),
-			new Line("fam_neighbor2", 25, 95, 2, l -> l.getRelation() >= 45, "혼자 사는 이웃 어르신을 자주 들여다보았다."),
-			new Line("fam_babysit", 25, 75, 2, l -> l.getRelation() >= 50, "갑자기 일이 생긴 이웃의 아이를 하루 맡아 주었다."),
-			new Line("fam_party", 16, 70, 2, l -> rural(l), "동네 잔치에서 밤늦도록 노래하고 춤췄다."),
+			new Line("fam_sibling", 20, 80, 2, ANY, "형제자매와 크게 틀어졌지만 계절이 바뀔 무렵 먼저 손을 내밀었다."),
+			new Line("fam_neighbor", 25, 95, 3, l -> l.getRelation() >= 45, "끼니가 걱정인 이웃집에 반찬을 넉넉히 만들어 건넸다."),
+			new Line("fam_neighbor2", 25, 95, 2, l -> l.getRelation() >= 45, "홀로 지내는 이웃 노인의 안부를 틈날 때마다 살폈다."),
+			new Line("fam_babysit", 25, 75, 2, l -> l.getRelation() >= 50, "급한 일로 나가야 하는 이웃 대신 그 집 아이를 하루 봐 주었다."),
+			new Line("fam_party", 16, 70, 2, l -> rural(l), "마을 잔치가 열려 이웃들과 늦은 밤까지 흥겹게 어울렸다."),
 
 			// ── 건강·쉼 ──
 			new Line("hl_check", 30, 90, 2, l -> !rural(l) && l.getWealthClass() >= 3, "정기 건강검진을 받았다. 별 이상은 없었다."),
 			new Line("hl_flu", 10, 90, 2, l -> l.getHealth() < 60, "독감에 걸려 일주일을 누워 지냈다."),
-			new Line("hl_cold", 6, 90, 2, ANY, "지독한 감기로 며칠을 누워 지냈다."),
+			new Line("hl_cold", 6, 90, 2, ANY, "열과 기침이 심해 며칠 동안 이불 밖을 나오지 못했다."),
 			new Line("hl_heat", 15, 95, 2, ANY, "더위가 길어져 열대야에 며칠 밤을 설쳤다.", 0, 2000),
 			new Line("hl_exercise", 20, 90, 3, l -> focus(l, "HEALTH"), "아침마다 몸을 움직이는 습관을 들였다."),
 			new Line("hl_rest", 16, 99, 3, l -> focus(l, "REST"), "서두르지 않고 쉬어 가며 한 해를 보냈다."),
-			new Line("hl_gray", 38, 50, 2, ANY, "거울 속에서 첫 흰머리를 발견했다."),
+			new Line("hl_gray", 38, 50, 2, ANY, "머리를 빗다 하얗게 센 머리카락 한 올을 찾아냈다."),
 			new Line("hl_eyes", 42, 55, 2, ANY, "작은 글씨가 잘 안 보여 처음으로 돋보기를 썼다."),
 
 			// ── 살림 ──
 			new Line("money_debt", 20, 90, 3, l -> l.getAssets() < 0, "빚 걱정에 밤잠을 설쳤다."),
 			new Line("money_save", 20, 70, 2, l -> l.getAssets() > 0 && l.getWealthClass() <= 3, "조금씩 모은 돈으로 살림살이를 하나 장만했다."),
-			new Line("money_rent", 22, 70, 2, l -> !rural(l) && l.getAssets() < 0, "집세가 올라 생활비가 빠듯해졌다."),
+			new Line("money_rent", 22, 70, 2, l -> !rural(l) && l.getAssets() < 0, "월세가 오르는 바람에 다른 씀씀이를 줄여야 했다."),
 			new Line("money_market", 10, 99, 2, l -> rural(l), "장날이면 시장 구경을 나갔다."),
 
 			// ── 노년 ──
-			new Line("old_bday50", 50, 50, 3, ANY, "쉰 번째 생일을 맞았다."),
+			new Line("old_bday50", 50, 50, 3, ANY, "나이 앞자리가 5로 바뀌었다. 지나온 시간이 새삼 길게 느껴졌다."),
 			new Line("old_bday60", 60, 60, 3, ANY, "환갑을 맞아 가족들이 상을 차려 주었다."),
 			new Line("old_grand", 58, 120, 3, l -> l.getChildCount() > 0, "손주들이 놀러 와 집 안이 시끌벅적했다."),
-			new Line("old_grand2", 58, 120, 3, l -> l.getChildCount() > 0, "손주와 함께 시간을 보냈다."),
+			new Line("old_grand2", 58, 120, 3, l -> l.getChildCount() > 0, "손주의 손을 잡고 동네를 거닐며 하루를 보냈다."),
 			new Line("old_knee", 60, 120, 2, l -> l.getHealth() < 50, "무릎이 아파 걷는 일이 예전 같지 않았다."),
 			new Line("old_walk", 60, 120, 2, l -> l.getHealth() >= 50, "아침마다 동네를 천천히 한 바퀴 걸었다."),
-			new Line("old_memory", 65, 120, 2, l -> l.getKnowledge() < 50, "기억력이 예전 같지 않다."),
+			new Line("old_memory", 65, 120, 2, l -> l.getKnowledge() < 50, "방금 둔 물건을 찾느라 집 안을 몇 번이나 돌았다."),
 			new Line("old_sharp", 65, 120, 2, l -> l.getKnowledge() >= 50, "날마다 걷고 책을 읽는다. 또래보다 기억력이 좋다는 말을 듣는다."),
-			new Line("old_center", 62, 95, 2, l -> !rural(l), "복지관 강좌에 다니며 새로운 것을 배웠다."),
+			new Line("old_center", 62, 95, 2, l -> !rural(l), "동네 노인 교실에 나가 처음 해 보는 것들을 하나씩 익혔다."),
 			new Line("old_friend", 70, 120, 2, ANY, "오랜 친구의 부고를 들었다. 함께 보낸 시절이 떠올랐다."),
 			new Line("old_photo", 60, 120, 2, ANY, "옛 사진을 꺼내 보며 젊은 날을 떠올렸다."),
-			new Line("old_thanks", 70, 120, 2, ANY, "살아온 날들을 돌아보니 고마운 얼굴들이 하나씩 떠올랐다."),
+			new Line("old_thanks", 70, 120, 2, ANY, "지난 세월을 되짚다 보니 신세 진 사람들의 이름이 차례로 생각났다."),
 			new Line("old_brain", 60, 120, 3, l -> focus(l, "BRAIN"), "신문을 꼼꼼히 읽고 낱말 맞히기를 즐겼다."),
 			new Line("old_retired", 55, 120, 2, l -> "RETIRED".equals(l.getJobStatus()), "일을 놓고 나니 하루가 길었다. 텃밭을 가꾸며 시간을 보냈다."),
 			// 아흔·백 살 넘어서도 해마다 기록이 있게 (11/23: 100세가 넘으니 돈 줄만 남았음)
@@ -332,18 +332,18 @@ final class EngineStory {
 	private static final Object[][] WORLD = {
 			{ 1945, "전쟁이 끝났다는 소식에 어른들이 거리로 나왔다." },
 			{ 1957, "사람이 만든 첫 인공위성이 지구 둘레를 돌기 시작했다는 소식을 들었다." },
-			{ 1960, "세계 인구가 30억 명을 넘었다." },
+			{ 1960, "지구에 사는 사람이 30억 명에 이르렀다는 뉴스가 나왔다." },
 			{ 1969, "사람이 처음으로 달에 발을 디뎠다는 소식이 전해졌다." },
 			{ 1973, "기름값이 치솟아 물가가 크게 올랐다." },
-			{ 1974, "세계 인구가 40억 명을 넘었다." },
-			{ 1987, "세계 인구가 50억 명을 넘었다." },
-			{ 1999, "세계 인구가 60억 명을 넘었다." },
+			{ 1974, "지구에 사는 사람이 40억 명에 이르렀다는 뉴스가 나왔다." },
+			{ 1987, "지구에 사는 사람이 50억 명에 이르렀다는 뉴스가 나왔다." },
+			{ 1999, "지구에 사는 사람이 60억 명에 이르렀다는 뉴스가 나왔다." },
 			{ 2008, "금융 위기가 터졌다. 은행들이 흔들리고 회사들이 사람을 줄였다." },
-			{ 2011, "세계 인구가 70억 명을 넘었다." },
-			{ 2020, "새로운 감염병이 온 세계로 번졌다. 사람들은 마스크를 쓰고 서로 거리를 두었다." },
-			{ 2022, "세계 인구가 80억 명을 넘었다." },
-			{ 2023, "기록적인 폭염이 이어졌다. 한낮에는 밖에서 일하기 어려웠다." },
-			{ 2025, "AI가 사무실과 공장, 병원에서 일하는 방식을 빠르게 바꾸고 있다." } };
+			{ 2011, "지구에 사는 사람이 70억 명에 이르렀다는 뉴스가 나왔다." },
+			{ 2020, "처음 보는 전염병이 나라마다 퍼졌다. 얼굴을 가리고 사람 만나는 일을 줄이며 한 해를 보냈다." },
+			{ 2022, "지구에 사는 사람이 80억 명에 이르렀다는 뉴스가 나왔다." },
+			{ 2023, "유난히 뜨거운 여름이었다. 해가 높을 때는 바깥일을 멈추고 그늘을 찾았다." },
+			{ 2025, "사람 대신 일을 해내는 AI가 일터마다 들어오며 하는 일이 달라지고 있다." } };
 
 	// 나라별 대표 명절 (없으면 '새해 명절')
 	private static final Map<String, String[]> HOLIDAY = Map.ofEntries(
@@ -406,13 +406,13 @@ final class EngineStory {
 	private static final Map<Integer, Deque<String>> RECENT = new ConcurrentHashMap<>();
 	private static final Map<Integer, Set<String>> ONCE = new ConcurrentHashMap<>();
 	private static final int RECENT_SIZE = 14;
-	// 평생 한 번만 나오는 줄 (원작 플래그)
+	// 평생 한 번만 나오는 줄
 	private static final Set<String> ONCE_IDS = Set.of("fam_maid", "fam_room", "fam_room1", "fam_clothes", "kid_academy", "kid_kinder");
 	// 살림 지출(exp_)은 같은 일이 8년 안에 다시 나오지 않게 (TV가 몇 해마다 고장 나지 않게)
 	private static final Map<Integer, Map<String, Integer>> LAST = new ConcurrentHashMap<>();
 	private static final int EXP_GAP = 8;
 	// 같은 일상 줄이 한 인생에 너무 자주 나오지 않게 (300번 돌려 보니 감기 12번 · 옛 친구 재회 10번이 나왔음)
-	//   경조사(cer_)는 3년, 명절 줄은 제한 없음(원작도 해마다), 나머지는 7년 안에 다시 안 나옴
+	//   경조사(cer_)는 3년, 명절 줄은 제한 없음, 나머지는 7년 안에 다시 안 나옴
 	//   (11/23 다시 300번: 7년 간격으로도 감기 8번 · 옛 친구 6번이 나와 간격을 늘리고 한 인생 횟수도 막음)
 	//   경조사 4년 · 살림 지출 8년 · 명절 제한 없음 · 나머지 10년
 	private static int gapOf(Line line) {
@@ -434,7 +434,7 @@ final class EngineStory {
 	}
 	private static final Map<Integer, Map<String, Integer>> COUNT = new ConcurrentHashMap<>();
 
-	// 나이대별 일상 줄 수 (원작 한 해 기록 양에 맞춤, 이벤트·진학 기록과 합쳐서)
+	// 나이대별 일상 줄 수 (이벤트·진학 기록과 합쳐 한 해 4~5줄쯤)
 	private static int wantLines(int age, Random rnd) {
 		if (age <= 5) {
 			return 3 + rnd.nextInt(2); // 3~4줄

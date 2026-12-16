@@ -56,8 +56,9 @@ public class LifeDTO {
 	private String birthCountryName;	// [화면용] 태어난 나라 이름 (이민 가도 그대로, 11/30)
 	private Map<String, Long> destCosts;	// [화면용] 돈 쓰기 이민: 목적지별 비용 (달러, 나라 코드 → 비용, 11/30)
 	private Double lifeExpectancy;	// [화면용] 기대수명
+	private Double cohortLe;	// [화면용] 이 세대 기대수명 (12/11): 살아가는 해마다 그해 생명표, 기대수명 퀘스트 목표에 씀 (없으면 null)
 	private Double infantMortality;	// [화면용] 영아사망률
-	private Double u5Mortality;	// [화면용] 5세 미만 사망률(‰) - 잠시 멈춤 5세 문장 (원작 reflect)
+	private Double u5Mortality;	// [화면용] 5세 미만 사망률(‰) - 잠시 멈춤 5세 문장
 	private double[] survival;	// [화면용] 같은 해 같은 나라에서 태어난 또래 생존율 0~110세 (생존 곡선 · 또래 생존 줄이 같은 값, 11/26)
 	private Double gdpPerCapita;	// [화면용] 1인당 GDP
 	private List<EventResultDTO> events;	// [화면용] 올해 일어난 일 (C09)
@@ -72,7 +73,7 @@ public class LifeDTO {
 	private List<PeerDTO> peers;	// [화면용] 같은 1초에 태어난 사람들 4명
 	private List<MoneyLineDTO> moneyFlow;	// [화면용] 지난 1년 순자산 내역 (/next 응답에만)
 	private Long moneyDelta;	// [화면용] 지난 1년 순자산 변화 (달러)
-	private Double krwPerUsd;	// [화면용] 달러 → 한국 체감 원 (원작: 구매력 달러 × 850원)
+	private Double krwPerUsd;	// [화면용] 달러 → 한국 체감 원 (구매력 달러 × 720원)
 	private Double incomeRankCountry;	// [화면용] 소득 위치: 그 나라에서 0~1 (1에 가까울수록 상위)
 	private Double incomeRankAsia;	// [화면용] 소득 위치: 등록된 나라 전체에서 0~1 (출생아 수로 가중)
 	private Integer homeTopPct;	// [출생 화면] 태어난 집이 그 나라에서 상위 몇 % (1~100)
@@ -477,6 +478,14 @@ public class LifeDTO {
 
 	public void setLifeExpectancy(Double lifeExpectancy) {
 		this.lifeExpectancy = lifeExpectancy;
+	}
+
+	public Double getCohortLe() {
+		return cohortLe;
+	}
+
+	public void setCohortLe(Double cohortLe) {
+		this.cohortLe = cohortLe;
 	}
 
 	public Double getInfantMortality() {

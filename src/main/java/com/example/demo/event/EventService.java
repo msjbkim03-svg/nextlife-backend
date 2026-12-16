@@ -15,16 +15,24 @@ import com.example.demo.event.dto.EventResultDTO;
 import com.example.demo.event.dto.EventTemplateDTO;
 import com.example.demo.event.dto.GameEventDTO;
 import com.example.demo.event.dto.HistEventTypeDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class EventService {
 
+	private static final Logger log = LoggerFactory.getLogger(EventService.class);
+	
 	private final EventDAO eDAO;
 	private final NarrateService narrateService;
+	private final CalibrationProperties cal; // 확률 보정값 (application.properties의 calibration.*)
 
-	public EventService(EventDAO eDAO, NarrateService narrateService) {
+	public EventService(EventDAO eDAO, NarrateService narrateService, CalibrationProperties cal) {
 		this.eDAO = eDAO;
 		this.narrateService = narrateService;
+		this.cal = cal;
+		log.info("[CALIBRATION] birthK={} avgMarryAge={} unemploymentK={}", cal.getBirthK(), cal.getAvgMarryAge(),
+				cal.getUnemploymentK());
 	}
 
 	// ===== 1단계: 템플릿 목록 (한 번만 DB 조회) =====
@@ -62,8 +70,6 @@ public class EventService {
 		return hits;
 	}
 
-	private static final int AVG_MARRY_AGE = 30; // 평균 결혼 나이 (설계값, 추후 시뮬레이션 결과로 조정)
-
 	// 나라별 인구 10만 명당 수감자 수 (World Prison Brief), 없는 나라는 140
 	private static final Map<String, Integer> PRISON_RATE = Map.of("THA", 400, "TUR", 380, "IRN", 230, "CHN", 120,
 			"KOR", 105, "BGD", 45, "IND", 40, "PAK", 40, "JPN", 35);
@@ -88,30 +94,33 @@ public class EventService {
 		double base = t.getBaseProb() == null ? 0 : t.getBaseProb();
 
 		switch (t.getProbMethod()) {
-		case "TFR": // 출산: 합계출산율 ÷ 결혼 후 출산 가능 기간 (평균 결혼 나이 ~ 템플릿 최대 나이)
+		case "TFR": // 출산: 합계출산율 ÷ 결혼 후 출산 가능 기간 × 보정 배율 K
+			// K: 출산은 결혼한 사람 중 낳기로 한 사람만 굴리는데 합계출산율은 전체 평균이라, 미혼·낳지 않기 비율만큼 올림
+			// (보정 전 실제의 82% → K = 1 ÷ 0.82 = 1.22, calibration.birth-k)
 			Double tfr = getStat(stat, "TFR");
-			int years = t.getMaxAge() - AVG_MARRY_AGE + 1;
-			return tfr == null ? base : tfr / years;
+			int years = t.getMaxAge() - cal.getAvgMarryAge() + 1;
+			return tfr == null ? base : tfr / years * cal.getBirthK();
 		case "UNEMPLOYMENT": // 실직: 실업률 ÷ 100 × 0.4 (실업률은 '지금 일자리 없는 비율'이라 1년 실직 확률보다 높음)
 			Double unemp = getStat(stat, "UNEMPLOYMENT_RATE");
-			return unemp == null ? base : unemp / 100 * 0.4;
+			return unemp == null ? base : unemp / 100 * cal.getUnemploymentK();
 		case "NET_MIGRATION": // 이민: 기본 확률 × (1 - 순이민률‰), 배율 0.5~2.0배 제한 (유출 많을수록 ↑)
 			Double mig = getStat(stat, "NET_MIGRATION_RATE");
 			if (mig == null)
 				return base; // 통계 없으면 기본 확률
-			double migRate = Math.min(Math.max(1 - mig, 0.5), 2.0); // 바닥 0.5: 유입국도 최소 절반 / 천장 2.0: 이민 비율이 1.2% 안팎이 되게
+			double migRate = Math.min(Math.max(1 - mig, cal.getMigrationMin()), cal.getMigrationMax()); // 바닥: 유입국도 최소 절반 / 천장: 이민 비율이 1.2% 안팎이 되게
 			return base * migRate;
 		case "DEATH_CAUSE": // 질병: 기본 확률 × 나이대 배율 × 나라 건강 배율
 			Double le = getStat(stat, "LIFE_EXPECTANCY");
-			// 나라 건강 배율 = 75(기준 기대수명) ÷ 기대수명, 0.8~2.0배 제한 / 통계 없으면 1.0
-			double countryRate = (le == null) ? 1.0 : Math.min(Math.max(75 / le, 0.8), 2.0);
+			// 나라 건강 배율 = 기준 기대수명 ÷ 기대수명, 하한~상한 제한 / 통계 없으면 1.0 (값은 calibration.*)
+			double countryRate = (le == null) ? 1.0
+					: Math.min(Math.max(cal.getBaseLifeExpectancy() / le, cal.getHealthMin()), cal.getHealthMax());
 			return base * diseaseAgeRate(age) * countryRate;
 		case "SPOUSE_DEATH": // 사별: 배우자(반대 성별, 같은 나이)의 올해 사망 확률 = 엔진 생명표 (C07)
 			String spouseGender = "M".equals(gender) ? "F" : "M";
 			return EngineService.baseDeathProb(countryCode, getStat(stat, "LIFE_EXPECTANCY"),
 					getStat(stat, "INFANT_MORTALITY"), getStat(stat, "U5_MORTALITY"), spouseGender, age);
 		case "CRIME": // 위험한 제안: 기본 확률 × 성별(여성 0.08배) × 나라 수감률 배율
-			return base * ("F".equals(gender) ? 0.08 : 1) * prisonK(countryCode);
+			return base * ("F".equals(gender) ? cal.getCrimeFemale() : 1) * prisonK(countryCode);
 		case "INDEPEND": // 독립: 기본 확률 × 권역 배율 (결혼 전 부모와 사는 문화가 강할수록 낮음)
 			return base * INDEP_K.getOrDefault(eDAO.selectRegionCode(countryCode), 1.0);
 		default: // FIXED
@@ -395,6 +404,17 @@ public class EventService {
 		return r;
 	}
 
+	// C11 비동기: 엔진이 기록을 기본 문구로 저장한 뒤 AI 서술 요청 (EngineService → NarrateService 연결 통로)
+	// baseText: 엔진이 덧붙이기 전 기본 문구 / savedText: 실제로 저장한 문장 (뒤에 장례비·유산·금액이 붙었을 수 있음)
+	// 덧붙인 부분(suffix)은 AI 문장 뒤에 다시 붙임. 앞부분이 달라졌으면 엔진이 고친 문장이라 AI 서술을 하지 않음
+	public void narrateLater(int lifeId, int logId, EventResultDTO e, String baseText, String savedText) {
+		if (e.getAiPrompt() == null || baseText == null || savedText == null || !savedText.startsWith(baseText)) {
+			return;
+		}
+		String suffix = savedText.substring(baseText.length());
+		narrateService.narrateLater(lifeId, logId, e.getEventId(), e.getAiPrompt(), suffix);
+	}
+
 	// 템플릿 ID로 템플릿 찾기 (캐시에서)
 	private EventTemplateDTO findTemplate(String templateId) {
 		for (EventTemplateDTO t : getTemplates()) {
@@ -583,7 +603,8 @@ public class EventService {
 	}
 
 	// 성공·실패 판정이 있는 결과 동작인지 (SUCCESS_TEXT 에 문장이 있는 종류: 투자·치료·아이 치료·참여·참전·상담·위험한 제안)
-	//   관리자 선택지 저장 검사(AdminEventService)가 씀 → 문장 없는 동작에 성공 확률이 들어가 applyChoice 가 멈추는 일 방지
+	// 관리자 선택지 저장 검사(AdminEventService)가 씀 → 문장 없는 동작에 성공 확률이 들어가 applyChoice 가 멈추는
+	// 일 방지
 	public boolean hasSuccessText(String action) {
 		String group = actionGroup(action);
 		return group != null && SUCCESS_TEXT.containsKey(group); // Map.of 는 null 로 찾으면 에러라 먼저 확인

@@ -33,12 +33,17 @@ public class ChatSubscribeGuard implements ChannelInterceptor {
 		// /queue 를 직접 듣거나, * 로 여러 방을 한꺼번에 들으려 하면 막기
 		if (dest.startsWith("/queue") || dest.contains("*")) return null;
 
-		// /topic/chat/{나라}[/players|/move] 만 허락
 		String[] parts = dest.split("/");   // ["", "topic", "chat", "KOR", …]
-		if (parts.length < 4 || !"topic".equals(parts[1]) || !"chat".equals(parts[2])) return null;
-
 		String token = acc.getFirstNativeHeader("token");
 		String guestToken = acc.getFirstNativeHeader("guestToken");
+
+		// C11 AI 서술 알림 /topic/narrate/{인생 번호}: 내 인생일 때만 허락
+		if (parts.length == 4 && "topic".equals(parts[1]) && "narrate".equals(parts[2])) {
+			return service.canListenNarrate(parts[3], token, guestToken) ? message : null;
+		}
+
+		// /topic/chat/{나라}[/players|/move] 만 허락
+		if (parts.length < 4 || !"topic".equals(parts[1]) || !"chat".equals(parts[2])) return null;
 		return service.canListen(parts[3], token, guestToken) ? message : null;
 	}
 }

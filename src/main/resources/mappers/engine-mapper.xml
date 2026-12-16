@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
-	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.demo.engine.EngineDao">
 
 	<!-- 금칙어 목록 (잠시 멈춤 한 줄 · 반려동물 이름 검사용, 마을 채팅과 같은 BANNED_WORD 표, 11/30) -->
@@ -18,31 +17,32 @@
 	<!-- C02: 그 연대에 태어날 수 있는 나라 + 통계 -->
 	<select id="selectBirthCountries" parameterType="int"
 		resultType="com.example.demo.engine.CountryStatDTO">
-		SELECT c.COUNTRY_CODE     AS countryCode,
-		       c.NAME_KO          AS nameKo,
-		       s.BIRTHS           AS births,
-		       s.LIFE_EXPECTANCY  AS lifeExpectancy,
-		       s.INFANT_MORTALITY AS infantMortality,
-		       s.U5_MORTALITY     AS u5Mortality,
-		       s.GDP_PER_CAPITA   AS gdpPerCapita,
-		       s.URBAN_RATE       AS urbanRate,
-		       s.SEX_RATIO_BIRTH  AS sexRatioBirth
+		SELECT c.COUNTRY_CODE AS countryCode,
+		c.NAME_KO AS nameKo,
+		s.BIRTHS AS births,
+		s.LIFE_EXPECTANCY AS lifeExpectancy,
+		s.INFANT_MORTALITY AS infantMortality,
+		s.U5_MORTALITY AS u5Mortality,
+		s.GDP_PER_CAPITA AS gdpPerCapita,
+		s.URBAN_RATE AS urbanRate,
+		s.SEX_RATIO_BIRTH AS sexRatioBirth
 		FROM COUNTRY c
 		JOIN COUNTRY_STAT s ON c.COUNTRY_CODE = s.COUNTRY_CODE
 		WHERE c.IS_ACTIVE = 'Y'
-		  AND s.DECADE = #{decade}
-		  AND s.BIRTHS > 0
+		AND s.DECADE = #{decade}
+		AND s.BIRTHS > 0
 	</select>
 
 	<!-- C02: 나라·성별 이름 랜덤 1개 -->
-	<select id="selectRandomName" parameterType="com.example.demo.engine.LifeDTO"
+	<select id="selectRandomName"
+		parameterType="com.example.demo.engine.LifeDTO"
 		resultType="string">
 		SELECT PERSON_NAME FROM (
-			SELECT PERSON_NAME
-			FROM PERSON_NAME
-			WHERE COUNTRY_CODE = #{birthCountry}
-			  AND GENDER = #{gender}
-			ORDER BY DBMS_RANDOM.VALUE
+		SELECT PERSON_NAME
+		FROM PERSON_NAME
+		WHERE COUNTRY_CODE = #{birthCountry}
+		AND GENDER = #{gender}
+		ORDER BY DBMS_RANDOM.VALUE
 		)
 		WHERE ROWNUM = 1
 	</select>
@@ -52,19 +52,20 @@
 		SELECT PERSON_NAME
 		FROM PERSON_NAME
 		WHERE COUNTRY_CODE = #{countryCode}
-		  AND GENDER = #{gender}
+		AND GENDER = #{gender}
 		ORDER BY PERSON_NAME
 	</select>
 
-	<!-- C02: 당시 국가명 (지금도 쓰는 이름(END_YEAR 없음)은 '당시'가 아니라서 뺌 - 11/26 최종 점검: '중국 (당시 중화인민공화국)') -->
+	<!-- C02: 당시 국가명 (지금도 쓰는 이름(END_YEAR 없음)은 '당시'가 아니라서 뺌 - 11/26 최종 점검: '중국
+	(당시 중화인민공화국)') -->
 	<select id="selectHistName" parameterType="com.example.demo.engine.LifeDTO"
 		resultType="string">
 		SELECT HIST_NAME
 		FROM COUNTRY_NAME_HIST
 		WHERE COUNTRY_CODE = #{birthCountry}
-		  AND START_YEAR &lt;= #{birthYear}
-		  AND END_YEAR IS NOT NULL AND END_YEAR &gt;= #{birthYear}
-		  AND ROWNUM = 1
+		AND START_YEAR &lt;= #{birthYear}
+		AND END_YEAR IS NOT NULL AND END_YEAR &gt;= #{birthYear}
+		AND ROWNUM = 1
 	</select>
 
 	<!-- C02: 인생 번호 -->
@@ -77,7 +78,7 @@
 		UPDATE LIFE
 		SET STATUS = 'ABANDONED', ENDED_AT = SYSDATE
 		WHERE GUEST_TOKEN = #{guestToken}
-		  AND STATUS = 'PLAYING'
+		AND STATUS = 'PLAYING'
 	</update>
 
 	<!-- C02: 회원의 진행 중이던 인생 포기 처리 (회원 1명당 진행 중 인생 1개) -->
@@ -85,57 +86,70 @@
 		UPDATE LIFE
 		SET STATUS = 'ABANDONED', ENDED_AT = SYSDATE
 		WHERE MEMBER_ID = #{memberId}
-		  AND STATUS = 'PLAYING'
+		AND STATUS = 'PLAYING'
 	</update>
 
 	<!-- C03: 오래된 비회원 인생 정리 (종료 후 1일 또는 7일 미접속)
-	     1) 지울 인생 번호를 한 번만 골라 두고 (그 사이 다시 열린 인생·지금 진행 중인 인생은 건드리지 않게 FOR UPDATE SKIP LOCKED)
-	     2) 통계용 숫자만 GUEST_LIFE_STAT에 옮기고 (7일 동안 안 열린 진행 중 인생은 '중간에 나감', 끝난 시각은 마지막으로 연 시각)
+	     1) 지울 인생 번호를 한 번만 골라 두고 (그 사이 다시 열린 인생·지금 진행 중인 인생은 건드리지 않게 FOR UPDATE SKIP
+	LOCKED)
+	     2) 통계용 숫자만 GUEST_LIFE_STAT에 옮기고 (7일 동안 안 열린 진행 중 인생은 '중간에 나감', 끝난 시각은 마지막으로 연
+	시각)
 	     3) 딸린 기록(코스튬·묻기·AI 이야기·퀘스트·특성·경험·인생 기록·연도 기록)을 지운 뒤 인생을 지움
-	     (11/26 최종 점검: 예전엔 문장마다 SYSDATE·조건을 따로 써서, 그 사이 조건이 바뀐 인생은 기록만 지워지거나 통계가 두 번 남을 수 있었음
+	     (11/26 최종 점검: 예전엔 문장마다 SYSDATE·조건을 따로 써서, 그 사이 조건이 바뀐 인생은 기록만 지워지거나 통계가 두 번 남을
+	수 있었음
 	      → 같은 번호 목록으로 한 블록에서 처리, 하나라도 실패하면 이 블록 전체가 취소됨) -->
 	<update id="cleanOldGuestLives">
 		DECLARE
-			TYPE t_ids IS TABLE OF LIFE.LIFE_ID%TYPE;
-			ids t_ids;
+		TYPE t_ids IS TABLE OF LIFE.LIFE_ID%TYPE;
+		ids t_ids;
 		BEGIN
-			SELECT LIFE_ID BULK COLLECT INTO ids
-			FROM LIFE
-			WHERE MEMBER_ID IS NULL
-			  AND (LAST_PLAYED_AT &lt; SYSDATE - 7 OR (STATUS &lt;&gt; 'PLAYING' AND LAST_PLAYED_AT &lt; SYSDATE - 1))
-			FOR UPDATE SKIP LOCKED;
+		SELECT LIFE_ID BULK COLLECT INTO ids
+		FROM LIFE
+		WHERE MEMBER_ID IS NULL
+		AND (LAST_PLAYED_AT &lt; SYSDATE - 7 OR (STATUS &lt;&gt; 'PLAYING' AND
+		LAST_PLAYED_AT &lt; SYSDATE - 1))
+		FOR UPDATE SKIP LOCKED;
 
-			IF ids.COUNT &gt; 0 THEN
-				FORALL i IN 1 .. ids.COUNT
-					INSERT INTO GUEST_LIFE_STAT (STAT_ID, BIRTH_COUNTRY, BIRTH_YEAR, GENDER, STATUS, DEATH_AGE, STARTED_AT, ENDED_AT)
-					SELECT SEQ_GUEST_LIFE_STAT.NEXTVAL, BIRTH_COUNTRY, BIRTH_YEAR, GENDER,
-					       DECODE(STATUS, 'PLAYING', 'ABANDONED', STATUS), DEATH_AGE, CREATED_AT, NVL(ENDED_AT, LAST_PLAYED_AT)
-					FROM LIFE WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_COSTUME    WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM QA_LOG          WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM AI_STORY        WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_QUEST      WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_TRAIT      WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_EXPERIENCE WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_EVENT_LOG  WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_YEAR_LOG   WHERE LIFE_ID = ids(i);
-				FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE            WHERE LIFE_ID = ids(i);
-			END IF;
+		IF ids.COUNT &gt; 0 THEN
+		FORALL i IN 1 .. ids.COUNT
+		INSERT INTO GUEST_LIFE_STAT (STAT_ID, BIRTH_COUNTRY, BIRTH_YEAR, GENDER,
+		STATUS, DEATH_AGE, STARTED_AT, ENDED_AT)
+		SELECT SEQ_GUEST_LIFE_STAT.NEXTVAL, BIRTH_COUNTRY, BIRTH_YEAR, GENDER,
+		DECODE(STATUS, 'PLAYING', 'ABANDONED', STATUS), DEATH_AGE, CREATED_AT,
+		NVL(ENDED_AT, LAST_PLAYED_AT)
+		FROM LIFE WHERE LIFE_ID = ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_COSTUME WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM QA_LOG WHERE LIFE_ID = ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM AI_STORY WHERE LIFE_ID = ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_QUEST WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_TRAIT WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_EXPERIENCE WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_EVENT_LOG WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE_YEAR_LOG WHERE LIFE_ID =
+		ids(i);
+		FORALL i IN 1 .. ids.COUNT DELETE FROM LIFE WHERE LIFE_ID = ids(i);
+		END IF;
 		END;
 	</update>
 
 	<!-- C02: 인생 저장 (나머지 컬럼은 DEFAULT 값) -->
 	<insert id="insertLife" parameterType="com.example.demo.engine.LifeDTO">
 		INSERT INTO LIFE (
-			LIFE_ID, MEMBER_ID, GUEST_TOKEN, START_TYPE,
-			NAME, GENDER, BIRTH_COUNTRY, CURRENT_COUNTRY, BIRTH_YEAR,
-			WEALTH_CLASS, ORIGIN_CLASS, IS_URBAN,
-			HEALTH, HAPPINESS, KNOWLEDGE, RELATION
+		LIFE_ID, MEMBER_ID, GUEST_TOKEN, START_TYPE,
+		NAME, GENDER, BIRTH_COUNTRY, CURRENT_COUNTRY, BIRTH_YEAR,
+		WEALTH_CLASS, ORIGIN_CLASS, IS_URBAN,
+		HEALTH, HAPPINESS, KNOWLEDGE, RELATION
 		) VALUES (
-			#{lifeId}, #{memberId, jdbcType=NUMERIC}, #{guestToken, jdbcType=VARCHAR}, #{startType},
-			#{name}, #{gender}, #{birthCountry}, #{currentCountry}, #{birthYear},
-			#{wealthClass}, #{wealthClass}, #{isUrban},
-			#{health}, #{happiness}, #{knowledge}, #{relation}
+		#{lifeId}, #{memberId, jdbcType=NUMERIC}, #{guestToken,
+		jdbcType=VARCHAR}, #{startType},
+		#{name}, #{gender}, #{birthCountry}, #{currentCountry}, #{birthYear},
+		#{wealthClass}, #{wealthClass}, #{isUrban},
+		#{health}, #{happiness}, #{knowledge}, #{relation}
 		)
 	</insert>
 
@@ -143,131 +157,106 @@
 
 	<select id="selectLife" parameterType="int"
 		resultType="com.example.demo.engine.LifeDTO">
-		SELECT LIFE_ID         AS lifeId,
-		       MEMBER_ID       AS memberId,
-		       GUEST_TOKEN     AS guestToken,
-		       START_TYPE      AS startType,
-		       NAME            AS name,
-		       GENDER          AS gender,
-		       BIRTH_COUNTRY   AS birthCountry,
-		       CURRENT_COUNTRY AS currentCountry,
-		       BIRTH_YEAR      AS birthYear,
-		       WEALTH_CLASS    AS wealthClass,
-		       IS_URBAN        AS isUrban,
-		       CURRENT_AGE     AS currentAge,
-		       HEALTH          AS health,
-		       HAPPINESS       AS happiness,
-		       KNOWLEDGE       AS knowledge,
-		       RELATION        AS relation,
-		       IS_MARRIED      AS marriedYn,
-		       CHILD_COUNT     AS childCount,
-		       PARENT_ALIVE    AS parentAlive,
-		       EDU_LEVEL       AS eduLevel,
-		       SCHOOL_STATUS   AS schoolStatus,
-		       DROP_REASON     AS dropReason,
-		       JOB_ID          AS jobId,
-		       JOB_STATUS      AS jobStatus,
-		       JOB_YEARS       AS jobYears,
-		       PREP_SCORE      AS prepScore,
-		       INCOME_RATE     AS incomeRate,
-		       NVL(INCOME, 0)  AS income,
-		       NVL(ASSETS, 0)  AS assets,
-		       PENSION         AS pension,
-		       STAGE_CODE      AS stageCode,
-		       FOCUS_CODE      AS focusCode,
-		       PENDING_EVENT_ID AS pendingEventId,
-		       INVEST_TYPE     AS investType,
-		       OWNS            AS owns,
-		       NVL(ORIGIN_CLASS, WEALTH_CLASS) AS originClass,
-		       HOUSE_VALUE     AS houseValue,
-		       STATUS          AS status
+		SELECT LIFE_ID AS lifeId,
+		MEMBER_ID AS memberId,
+		GUEST_TOKEN AS guestToken,
+		START_TYPE AS startType,
+		NAME AS name,
+		GENDER AS gender,
+		BIRTH_COUNTRY AS birthCountry,
+		CURRENT_COUNTRY AS currentCountry,
+		BIRTH_YEAR AS birthYear,
+		WEALTH_CLASS AS wealthClass,
+		IS_URBAN AS isUrban,
+		CURRENT_AGE AS currentAge,
+		HEALTH AS health,
+		HAPPINESS AS happiness,
+		KNOWLEDGE AS knowledge,
+		RELATION AS relation,
+		IS_MARRIED AS marriedYn,
+		CHILD_COUNT AS childCount,
+		PARENT_ALIVE AS parentAlive,
+		EDU_LEVEL AS eduLevel,
+		SCHOOL_STATUS AS schoolStatus,
+		DROP_REASON AS dropReason,
+		JOB_ID AS jobId,
+		JOB_STATUS AS jobStatus,
+		JOB_YEARS AS jobYears,
+		PREP_SCORE AS prepScore,
+		INCOME_RATE AS incomeRate,
+		NVL(INCOME, 0) AS income,
+		NVL(ASSETS, 0) AS assets,
+		PENSION AS pension,
+		STAGE_CODE AS stageCode,
+		FOCUS_CODE AS focusCode,
+		PENDING_EVENT_ID AS pendingEventId,
+		INVEST_TYPE AS investType,
+		OWNS AS owns,
+		NVL(ORIGIN_CLASS, WEALTH_CLASS) AS originClass,
+		HOUSE_VALUE AS houseValue,
+		STATUS AS status
 		FROM LIFE
 		WHERE LIFE_ID = #{lifeId}
 	</select>
 
 	<!-- C03 이어하기: 회원 번호 또는 비회원 토큰으로 진행 중인 인생 찾기 -->
-	<select id="selectPlayingLife" parameterType="com.example.demo.engine.LifeDTO"
-		resultType="com.example.demo.engine.LifeDTO">
-		SELECT LIFE_ID         AS lifeId,
-		       MEMBER_ID       AS memberId,
-		       GUEST_TOKEN     AS guestToken,
-		       START_TYPE      AS startType,
-		       NAME            AS name,
-		       GENDER          AS gender,
-		       BIRTH_COUNTRY   AS birthCountry,
-		       CURRENT_COUNTRY AS currentCountry,
-		       BIRTH_YEAR      AS birthYear,
-		       WEALTH_CLASS    AS wealthClass,
-		       IS_URBAN        AS isUrban,
-		       CURRENT_AGE     AS currentAge,
-		       HEALTH          AS health,
-		       HAPPINESS       AS happiness,
-		       KNOWLEDGE       AS knowledge,
-		       RELATION        AS relation,
-		       IS_MARRIED      AS marriedYn,
-		       CHILD_COUNT     AS childCount,
-		       PARENT_ALIVE    AS parentAlive,
-		       EDU_LEVEL       AS eduLevel,
-		       SCHOOL_STATUS   AS schoolStatus,
-		       DROP_REASON     AS dropReason,
-		       JOB_ID          AS jobId,
-		       JOB_STATUS      AS jobStatus,
-		       JOB_YEARS       AS jobYears,
-		       PREP_SCORE      AS prepScore,
-		       INCOME_RATE     AS incomeRate,
-		       NVL(INCOME, 0)  AS income,
-		       NVL(ASSETS, 0)  AS assets,
-		       PENSION         AS pension,
-		       STAGE_CODE      AS stageCode,
-		       FOCUS_CODE      AS focusCode,
-		       PENDING_EVENT_ID AS pendingEventId,
-		       INVEST_TYPE     AS investType,
-		       OWNS            AS owns,
-		       NVL(ORIGIN_CLASS, WEALTH_CLASS) AS originClass,
-		       HOUSE_VALUE     AS houseValue,
-		       STATUS          AS status
-		FROM LIFE
-		WHERE STATUS = 'PLAYING'
-		<if test="memberId != null">
-		  AND MEMBER_ID = #{memberId}
+	<select id="selectPlayingLife"
+		parameterType="com.example.demo.engine.LifeDTO"
+		resultType="com.example.demo.engine.LifeDTO"> SELECT LIFE_ID AS lifeId,
+		MEMBER_ID AS memberId, GUEST_TOKEN AS guestToken, START_TYPE AS
+		startType, NAME AS name, GENDER AS gender, BIRTH_COUNTRY AS
+		birthCountry, CURRENT_COUNTRY AS currentCountry, BIRTH_YEAR AS
+		birthYear, WEALTH_CLASS AS wealthClass, IS_URBAN AS isUrban, CURRENT_AGE
+		AS currentAge, HEALTH AS health, HAPPINESS AS happiness, KNOWLEDGE AS
+		knowledge, RELATION AS relation, IS_MARRIED AS marriedYn, CHILD_COUNT AS
+		childCount, PARENT_ALIVE AS parentAlive, EDU_LEVEL AS eduLevel,
+		SCHOOL_STATUS AS schoolStatus, DROP_REASON AS dropReason, JOB_ID AS
+		jobId, JOB_STATUS AS jobStatus, JOB_YEARS AS jobYears, PREP_SCORE AS
+		prepScore, INCOME_RATE AS incomeRate, NVL(INCOME, 0) AS income,
+		NVL(ASSETS, 0) AS assets, PENSION AS pension, STAGE_CODE AS stageCode,
+		FOCUS_CODE AS focusCode, PENDING_EVENT_ID AS pendingEventId, INVEST_TYPE
+		AS investType, OWNS AS owns, NVL(ORIGIN_CLASS, WEALTH_CLASS) AS
+		originClass, HOUSE_VALUE AS houseValue, STATUS AS status FROM LIFE WHERE
+		STATUS = 'PLAYING' <if test="memberId != null">
+			AND MEMBER_ID = #{memberId}
 		</if>
 		<if test="memberId == null">
-		  AND GUEST_TOKEN = #{guestToken}
-		  AND MEMBER_ID IS NULL
+			AND GUEST_TOKEN = #{guestToken}
+			AND MEMBER_ID IS NULL
 		</if>
 	</select>
 
 	<update id="updateLifeYear" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE
-		SET CURRENT_AGE    = #{currentAge},
-		    CURRENT_COUNTRY = #{currentCountry},
-		    IS_MARRIED     = NVL(#{marriedYn, jdbcType=CHAR}, 'N'),
-		    CHILD_COUNT    = #{childCount},
-		    PARENT_ALIVE   = NVL(#{parentAlive, jdbcType=CHAR}, 'Y'),
-		    HEALTH         = #{health},
-		    HAPPINESS      = #{happiness},
-		    KNOWLEDGE      = #{knowledge},
-		    RELATION       = #{relation},
-		    EDU_LEVEL      = #{eduLevel},
-		    SCHOOL_STATUS  = #{schoolStatus, jdbcType=VARCHAR},
-		    DROP_REASON    = #{dropReason, jdbcType=VARCHAR},
-		    JOB_ID         = #{jobId, jdbcType=VARCHAR},
-		    JOB_STATUS     = #{jobStatus, jdbcType=VARCHAR},
-		    JOB_YEARS      = #{jobYears},
-		    PREP_SCORE     = #{prepScore},
-		    INCOME_RATE    = #{incomeRate, jdbcType=NUMERIC},
-		    INCOME         = #{income},
-		    ASSETS         = #{assets},
-		    PENSION        = #{pension, jdbcType=NUMERIC},
-		    STAGE_CODE     = #{stageCode, jdbcType=VARCHAR},
-		    FOCUS_CODE     = #{focusCode, jdbcType=VARCHAR},
-		    PENDING_EVENT_ID = #{pendingEventId, jdbcType=VARCHAR},
-		    OWNS           = #{owns, jdbcType=VARCHAR},
-		    WEALTH_CLASS   = #{wealthClass},
-		    ORIGIN_CLASS   = #{originClass, jdbcType=NUMERIC},
-		    HOUSE_VALUE    = #{houseValue, jdbcType=NUMERIC},
-		    IS_URBAN       = NVL(#{isUrban, jdbcType=CHAR}, IS_URBAN),
-		    LAST_PLAYED_AT = SYSDATE
+		SET CURRENT_AGE = #{currentAge},
+		CURRENT_COUNTRY = #{currentCountry},
+		IS_MARRIED = NVL(#{marriedYn, jdbcType=CHAR}, 'N'),
+		CHILD_COUNT = #{childCount},
+		PARENT_ALIVE = NVL(#{parentAlive, jdbcType=CHAR}, 'Y'),
+		HEALTH = #{health},
+		HAPPINESS = #{happiness},
+		KNOWLEDGE = #{knowledge},
+		RELATION = #{relation},
+		EDU_LEVEL = #{eduLevel},
+		SCHOOL_STATUS = #{schoolStatus, jdbcType=VARCHAR},
+		DROP_REASON = #{dropReason, jdbcType=VARCHAR},
+		JOB_ID = #{jobId, jdbcType=VARCHAR},
+		JOB_STATUS = #{jobStatus, jdbcType=VARCHAR},
+		JOB_YEARS = #{jobYears},
+		PREP_SCORE = #{prepScore},
+		INCOME_RATE = #{incomeRate, jdbcType=NUMERIC},
+		INCOME = #{income},
+		ASSETS = #{assets},
+		PENSION = #{pension, jdbcType=NUMERIC},
+		STAGE_CODE = #{stageCode, jdbcType=VARCHAR},
+		FOCUS_CODE = #{focusCode, jdbcType=VARCHAR},
+		PENDING_EVENT_ID = #{pendingEventId, jdbcType=VARCHAR},
+		OWNS = #{owns, jdbcType=VARCHAR},
+		WEALTH_CLASS = #{wealthClass},
+		ORIGIN_CLASS = #{originClass, jdbcType=NUMERIC},
+		HOUSE_VALUE = #{houseValue, jdbcType=NUMERIC},
+		IS_URBAN = NVL(#{isUrban, jdbcType=CHAR}, IS_URBAN),
+		LAST_PLAYED_AT = SYSDATE
 		WHERE LIFE_ID = #{lifeId}
 	</update>
 
@@ -301,12 +290,15 @@
 
 	<!-- 직업을 고른 해: 그 나이 연도 기록은 직업 제안 전에 저장돼서 비어 있음 → 고른 직업을 적음 (11/26)
 	     인생 기록 줄('○○ 일을 시작했다')은 방금 지난 해(나이 - 1)에 남으므로, 그 해 기록에 일이 없었으면 그 해부터 적음
-	     (11/26 최종 점검: 기록 줄은 23세인데 삶의 요약은 '24~25세'로 한 해씩 늦었음 / 같은 해 다른 일을 하다 바꾼 경우는 그 해를 덮어쓰지 않음) -->
-	<update id="updateYearLogJob" parameterType="com.example.demo.engine.LifeDTO">
+	     (11/26 최종 점검: 기록 줄은 23세인데 삶의 요약은 '24~25세'로 한 해씩 늦었음 / 같은 해 다른 일을 하다 바꾼 경우는 그 해를
+	덮어쓰지 않음) -->
+	<update id="updateYearLogJob"
+		parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE_YEAR_LOG
 		SET JOB_ID = #{jobId, jdbcType=VARCHAR}
 		WHERE LIFE_ID = #{lifeId}
-		  AND (AGE = #{currentAge} OR (AGE = #{currentAge} - 1 AND JOB_ID IS NULL))
+		AND (AGE = #{currentAge} OR (AGE = #{currentAge} - 1 AND JOB_ID IS
+		NULL))
 	</update>
 
 	<!-- ================= C07 사망 판정 ================= -->
@@ -315,17 +307,17 @@
 	<select id="selectYearStat" parameterType="com.example.demo.engine.LifeDTO"
 		resultType="com.example.demo.engine.CountryStatDTO">
 		SELECT * FROM (
-			SELECT s.COUNTRY_CODE     AS countryCode,
-			       c.NAME_KO          AS nameKo,
-			       c.REGION_CODE      AS regionCode,
-			       s.LIFE_EXPECTANCY  AS lifeExpectancy,
-			       s.INFANT_MORTALITY AS infantMortality,
-			       s.U5_MORTALITY     AS u5Mortality,
-			       s.GDP_PER_CAPITA   AS gdpPerCapita
-			FROM COUNTRY_STAT s
-			JOIN COUNTRY c ON s.COUNTRY_CODE = c.COUNTRY_CODE
-			WHERE s.COUNTRY_CODE = #{currentCountry}
-			ORDER BY ABS(s.DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
+		SELECT s.COUNTRY_CODE AS countryCode,
+		c.NAME_KO AS nameKo,
+		c.REGION_CODE AS regionCode,
+		s.LIFE_EXPECTANCY AS lifeExpectancy,
+		s.INFANT_MORTALITY AS infantMortality,
+		s.U5_MORTALITY AS u5Mortality,
+		s.GDP_PER_CAPITA AS gdpPerCapita
+		FROM COUNTRY_STAT s
+		JOIN COUNTRY c ON s.COUNTRY_CODE = c.COUNTRY_CODE
+		WHERE s.COUNTRY_CODE = #{currentCountry}
+		ORDER BY ABS(s.DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
 		)
 		WHERE ROWNUM = 1
 	</select>
@@ -333,14 +325,14 @@
 	<!-- 사망 처리 -->
 	<update id="endLife" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE
-		SET STATUS         = 'ENDED',
-		    DEATH_AGE      = #{deathAge},
-		    DEATH_CAUSE    = #{deathCause},
-		    AVG_INCOME     = #{avgIncome, jdbcType=NUMERIC},
-		    LIFE_SCORE     = #{lifeScore, jdbcType=NUMERIC},
-		    INCOME_TOP_PCT = #{incomeTopPct, jdbcType=NUMERIC},
-		    ENDED_AT       = SYSDATE,
-		    LAST_PLAYED_AT = SYSDATE
+		SET STATUS = 'ENDED',
+		DEATH_AGE = #{deathAge},
+		DEATH_CAUSE = #{deathCause},
+		AVG_INCOME = #{avgIncome, jdbcType=NUMERIC},
+		LIFE_SCORE = #{lifeScore, jdbcType=NUMERIC},
+		INCOME_TOP_PCT = #{incomeTopPct, jdbcType=NUMERIC},
+		ENDED_AT = SYSDATE,
+		LAST_PLAYED_AT = SYSDATE
 		WHERE LIFE_ID = #{lifeId}
 	</update>
 
@@ -349,99 +341,116 @@
 	<!-- 사기·하기·투자 방식 바꾸기 뒤 저장 (돈·능력치·투자 방식·가진 물건만) -->
 	<update id="updateShop" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE
-		SET HEALTH         = #{health},
-		    HAPPINESS      = #{happiness},
-		    KNOWLEDGE      = #{knowledge},
-		    RELATION       = #{relation},
-		    ASSETS         = #{assets},
-		    INVEST_TYPE    = #{investType, jdbcType=VARCHAR},
-		    OWNS           = #{owns, jdbcType=VARCHAR},
-		    HOUSE_VALUE    = #{houseValue, jdbcType=NUMERIC},
-		    LAST_PLAYED_AT = SYSDATE
+		SET HEALTH = #{health},
+		HAPPINESS = #{happiness},
+		KNOWLEDGE = #{knowledge},
+		RELATION = #{relation},
+		ASSETS = #{assets},
+		INVEST_TYPE = #{investType, jdbcType=VARCHAR},
+		OWNS = #{owns, jdbcType=VARCHAR},
+		HOUSE_VALUE = #{houseValue, jdbcType=NUMERIC},
+		LAST_PLAYED_AT = SYSDATE
 		WHERE LIFE_ID = #{lifeId}
-		  AND STATUS = 'PLAYING'
+		AND STATUS = 'PLAYING'
 	</update>
 
 	<!-- ================= C04 집중 선택 ================= -->
 
 	<update id="updateFocus" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE
-		SET FOCUS_CODE     = #{focusCode},
-		    LAST_PLAYED_AT = SYSDATE
+		SET FOCUS_CODE = #{focusCode},
+		LAST_PLAYED_AT = SYSDATE
 		WHERE LIFE_ID = #{lifeId}
 	</update>
 
 	<!-- ================= C05 경험 ================= -->
 
 	<!-- 같은 나이에 같은 경험이 이미 있으면 넣지 않음 (기본키 LIFE_ID+EXP_ID+AGE 중복 에러 방지) -->
-	<insert id="insertExperience" parameterType="com.example.demo.engine.ExperienceDTO">
+	<insert id="insertExperience"
+		parameterType="com.example.demo.engine.ExperienceDTO">
 		INSERT INTO LIFE_EXPERIENCE (LIFE_ID, EXP_ID, AGE, YEAR_NO)
 		SELECT #{lifeId}, #{expId}, #{age}, #{yearNo} FROM dual
 		WHERE NOT EXISTS (SELECT 1 FROM LIFE_EXPERIENCE
-		                  WHERE LIFE_ID = #{lifeId} AND EXP_ID = #{expId} AND AGE = #{age})
+		WHERE LIFE_ID = #{lifeId} AND EXP_ID = #{expId} AND AGE = #{age})
 	</insert>
 
 	<!-- 한 해 진행 잠금: 아직 그 나이·진행 중일 때만 1줄 (트랜잭션 끝날 때까지 다른 요청은 기다림) -->
 	<update id="lockLifeYear" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE SET CURRENT_AGE = CURRENT_AGE
-		WHERE LIFE_ID = #{lifeId} AND CURRENT_AGE = #{currentAge} AND STATUS = 'PLAYING'
-		  AND PENDING_EVENT_ID IS NULL
+		WHERE LIFE_ID = #{lifeId} AND CURRENT_AGE = #{currentAge} AND STATUS =
+		'PLAYING'
+		AND PENDING_EVENT_ID IS NULL
 	</update>
 
 	<!-- 선택 이벤트 잠금: 아직 그 이벤트를 기다리는 중일 때만 1줄 -->
 	<update id="lockPending" parameterType="com.example.demo.engine.LifeDTO">
 		UPDATE LIFE SET PENDING_EVENT_ID = PENDING_EVENT_ID
-		WHERE LIFE_ID = #{lifeId} AND PENDING_EVENT_ID = #{pendingEventId} AND STATUS = 'PLAYING'
+		WHERE LIFE_ID = #{lifeId} AND PENDING_EVENT_ID = #{pendingEventId} AND
+		STATUS = 'PLAYING'
 	</update>
 
 	<!-- C10 → C06: 역사 사건의 강도와 유형별 실직·학업 중단·피란 확률 -->
-	<select id="selectHistEffect" parameterType="string" resultType="com.example.demo.engine.HistEffectDTO">
+	<select id="selectHistEffect" parameterType="string"
+		resultType="com.example.demo.engine.HistEffectDTO">
 		SELECT NVL(G.INTENSITY, 1) AS intensity,
-		       T.JOB_LOSS_ADD      AS jobLossAdd,
-		       T.EDU_STOP_ADD      AS eduStopAdd,
-		       T.MIGRATE_ADD       AS migrateAdd,
-		       T.TYPE_NAME         AS typeName,
-		       G.HIST_TYPE_CODE    AS typeCode
+		T.JOB_LOSS_ADD AS jobLossAdd,
+		T.EDU_STOP_ADD AS eduStopAdd,
+		T.MIGRATE_ADD AS migrateAdd,
+		T.TYPE_NAME AS typeName,
+		G.HIST_TYPE_CODE AS typeCode
 		FROM GAME_EVENT G
 		JOIN HIST_EVENT_TYPE T ON G.HIST_TYPE_CODE = T.TYPE_CODE
 		WHERE G.EVENT_ID = #{eventId}
 	</select>
 
 	<!-- C13: 태어날 때 특성 레벨 저장 (회원은 MEMBER_TRAIT 레벨, 비회원·없는 특성은 1) -->
-	<insert id="insertLifeTraits" parameterType="com.example.demo.engine.LifeDTO">
+	<insert id="insertLifeTraits"
+		parameterType="com.example.demo.engine.LifeDTO">
 		INSERT INTO LIFE_TRAIT (LIFE_ID, TRAIT_ID, TRAIT_LEVEL)
 		SELECT #{lifeId}, T.TRAIT_ID, NVL(M.TRAIT_LEVEL, 1)
 		FROM TRAIT T
-		LEFT JOIN MEMBER_TRAIT M ON M.TRAIT_ID = T.TRAIT_ID AND M.MEMBER_ID = #{memberId, jdbcType=NUMERIC}
+		LEFT JOIN MEMBER_TRAIT M ON M.TRAIT_ID = T.TRAIT_ID AND M.MEMBER_ID =
+		#{memberId, jdbcType=NUMERIC}
 	</insert>
 
 	<!-- C13 특성 칸 (진행 화면): 이 인생의 특성 레벨과 효과값 (효과 표에 없으면 null) -->
-	<select id="selectLifeTraits" parameterType="int" resultType="com.example.demo.engine.TraitViewDTO">
-		SELECT L.TRAIT_ID     AS traitId,
-		       L.TRAIT_LEVEL  AS "level",
-		       E.EFFECT_VALUE AS effect
+	<select id="selectLifeTraits" parameterType="int"
+		resultType="com.example.demo.engine.TraitViewDTO">
+		SELECT L.TRAIT_ID AS traitId,
+		L.TRAIT_LEVEL AS "level",
+		E.EFFECT_VALUE AS effect
 		FROM LIFE_TRAIT L
-		LEFT JOIN TRAIT_LEVEL_EFFECT E ON E.TRAIT_ID = L.TRAIT_ID AND E.LEVEL_NO = L.TRAIT_LEVEL
+		LEFT JOIN TRAIT_LEVEL_EFFECT E ON E.TRAIT_ID = L.TRAIT_ID AND E.LEVEL_NO
+		= L.TRAIT_LEVEL
 		WHERE L.LIFE_ID = #{lifeId}
 		ORDER BY L.TRAIT_ID
 	</select>
 
-	<!-- C13: 이 인생의 학업 능력(STUDY) 효과값 = 타고난 재능 보너스 (효과 표에 값이 없으면 (레벨-1)×0.13, 표와 같은 기준: 레벨당 또래보다 높을 확률 약 +5%p) -->
+	<!-- C13: 이 인생의 학업 능력(STUDY) 효과값 = 타고난 재능 보너스 (효과 표에 값이 없으면 (레벨-1)×0.13, 표와
+	같은 기준: 레벨당 또래보다 높을 확률 약 +5%p) -->
 	<select id="selectStudyEffect" parameterType="int" resultType="double">
 		SELECT NVL(E.EFFECT_VALUE, (L.TRAIT_LEVEL - 1) * 0.13)
 		FROM LIFE_TRAIT L
-		LEFT JOIN TRAIT_LEVEL_EFFECT E ON E.TRAIT_ID = L.TRAIT_ID AND E.LEVEL_NO = L.TRAIT_LEVEL
+		LEFT JOIN TRAIT_LEVEL_EFFECT E ON E.TRAIT_ID = L.TRAIT_ID AND E.LEVEL_NO
+		= L.TRAIT_LEVEL
 		WHERE L.LIFE_ID = #{lifeId}
-		  AND L.TRAIT_ID = 'STUDY'
+		AND L.TRAIT_ID = 'STUDY'
 	</select>
 
 
 	<!-- ================= C09 이벤트 기록 ================= -->
 
-	<insert id="insertEventLog" parameterType="com.example.demo.engine.EventLogDTO">
-		INSERT INTO LIFE_EVENT_LOG (LOG_ID, LIFE_ID, AGE, YEAR_NO, EVENT_ID, CHOICE_ID, LOG_TEXT, IS_AI)
-		VALUES (SEQ_LIFE_EVENT_LOG.NEXTVAL, #{lifeId}, #{age}, #{yearNo},
-		        #{eventId, jdbcType=VARCHAR}, #{choiceId, jdbcType=NUMERIC}, #{logText}, #{isAi})
+	<insert id="insertEventLog"
+		parameterType="com.example.demo.engine.EventLogDTO">
+		<!-- 번호를 먼저 받아 logId에 넣고 INSERT (AI 서술을 나중에 이 번호로 UPDATE) -->
+		<selectKey
+			keyProperty="logId" resultType="int" order="BEFORE">
+			SELECT SEQ_LIFE_EVENT_LOG.NEXTVAL FROM DUAL
+		</selectKey> INSERT
+		INTO LIFE_EVENT_LOG (LOG_ID, LIFE_ID, AGE, YEAR_NO, EVENT_ID, CHOICE_ID,
+		LOG_TEXT, IS_AI) VALUES (#{logId}, #{lifeId}, #{age}, #{yearNo},
+		#{eventId, jdbcType=VARCHAR}, #{choiceId, jdbcType=NUMERIC}, #{logText},
+		#{isAi}) 
 	</insert>
 
 	<!-- C03 이어하기: 지금까지의 인생 기록 (최근 나이부터, 같은 나이는 일어난 순서) -->
@@ -449,32 +458,29 @@
 	     선택 이벤트는 고른 선택지의 결과, 일반 이벤트는 템플릿 결과로 판단 (읽기만, 윤아님 테이블)
 	     Oracle 11g: ON 안에 서브쿼리 없이 -->
 	<select id="selectChildBirthAges" parameterType="int" resultType="int">
-		SELECT l.AGE
-		FROM LIFE_EVENT_LOG l
-		LEFT JOIN EVENT_CHOICE c ON c.CHOICE_ID = l.CHOICE_ID
-		LEFT JOIN GAME_EVENT g ON g.EVENT_ID = l.EVENT_ID
-		LEFT JOIN EVENT_TEMPLATE t ON t.TEMPLATE_ID = g.TEMPLATE_ID
-		WHERE l.LIFE_ID = #{lifeId}
-		  AND l.EVENT_ID IS NOT NULL
-		  AND ((l.CHOICE_ID IS NOT NULL AND c.RESULT_ACTION = 'CHILD')
-		    OR (l.CHOICE_ID IS NULL AND t.RESULT_ACTION = 'CHILD'
-		        AND NOT EXISTS (SELECT 1 FROM EVENT_CHOICE x WHERE x.EVENT_ID = l.EVENT_ID)))  <!-- 선택 이벤트의 '고르기 전' 줄은 빼기 -->
-		ORDER BY l.AGE, l.LOG_ID
-	</select>
+		SELECT l.AGE FROM LIFE_EVENT_LOG l LEFT JOIN EVENT_CHOICE c ON
+		c.CHOICE_ID = l.CHOICE_ID LEFT JOIN GAME_EVENT g ON g.EVENT_ID =
+		l.EVENT_ID LEFT JOIN EVENT_TEMPLATE t ON t.TEMPLATE_ID = g.TEMPLATE_ID
+		WHERE l.LIFE_ID = #{lifeId} AND l.EVENT_ID IS NOT NULL AND ((l.CHOICE_ID
+		IS NOT NULL AND c.RESULT_ACTION = 'CHILD') OR (l.CHOICE_ID IS NULL AND
+		t.RESULT_ACTION = 'CHILD' AND NOT EXISTS (SELECT 1 FROM EVENT_CHOICE x
+		WHERE x.EVENT_ID = l.EVENT_ID))) <!-- 선택 이벤트의 '고르기 전' 줄은 빼기 --> ORDER BY l.AGE, l.LOG_ID </select>
 
-	<select id="selectEventLogs" parameterType="int" resultType="com.example.demo.engine.EventLogDTO">
-		SELECT L.LIFE_ID   AS lifeId,
-		       L.AGE       AS age,
-		       L.YEAR_NO   AS yearNo,
-		       L.EVENT_ID  AS eventId,
-		       L.CHOICE_ID AS choiceId,
-		       L.LOG_TEXT  AS logText,
-		       L.IS_AI     AS isAi,
-		       G.EVENT_TYPE AS eventType,
-		       CASE WHEN G.EVENT_TYPE = 'HIST' AND L.CHOICE_ID IS NULL
-		                 AND (NVL(G.INTENSITY, 1) &gt;= 2 OR G.HIST_TYPE_CODE IN ('WAR', 'DISASTER'))
-		                 AND L.LOG_TEXT NOT LIKE '%끝났%' AND L.LOG_TEXT NOT LIKE '%멎었%'
-		            THEN 'Y' ELSE 'N' END AS alert
+	<select id="selectEventLogs" parameterType="int"
+		resultType="com.example.demo.engine.EventLogDTO">
+		SELECT L.LIFE_ID AS lifeId,
+		L.AGE AS age,
+		L.YEAR_NO AS yearNo,
+		L.EVENT_ID AS eventId,
+		L.CHOICE_ID AS choiceId,
+		L.LOG_TEXT AS logText,
+		L.IS_AI AS isAi,
+		G.EVENT_TYPE AS eventType,
+		CASE WHEN G.EVENT_TYPE = 'HIST' AND L.CHOICE_ID IS NULL
+		AND (NVL(G.INTENSITY, 1) &gt;= 2 OR G.HIST_TYPE_CODE IN ('WAR',
+		'DISASTER'))
+		AND L.LOG_TEXT NOT LIKE '%끝났%' AND L.LOG_TEXT NOT LIKE '%멎었%'
+		THEN 'Y' ELSE 'N' END AS alert
 		FROM LIFE_EVENT_LOG L
 		LEFT JOIN GAME_EVENT G ON L.EVENT_ID = G.EVENT_ID
 		WHERE L.LIFE_ID = #{lifeId}
@@ -482,18 +488,19 @@
 	</select>
 
 	<!-- C03 인생 지도: 지금까지 한 해씩 남긴 기록 (나이순) -->
-	<select id="selectYearLogs" parameterType="int" resultType="com.example.demo.engine.YearLogDTO">
-		SELECT AGE          AS age,
-		       YEAR_NO      AS yearNo,
-		       COUNTRY_CODE AS countryCode,
-		       HEALTH       AS health,
-		       HAPPINESS    AS happiness,
-		       KNOWLEDGE    AS knowledge,
-		       RELATION     AS relation,
-		       FOCUS_CODE   AS focusCode,
-		       JOB_ID       AS jobId,
-		       NVL(INCOME, 0) AS income,
-		       NVL(ASSETS, 0) AS assets
+	<select id="selectYearLogs" parameterType="int"
+		resultType="com.example.demo.engine.YearLogDTO">
+		SELECT AGE AS age,
+		YEAR_NO AS yearNo,
+		COUNTRY_CODE AS countryCode,
+		HEALTH AS health,
+		HAPPINESS AS happiness,
+		KNOWLEDGE AS knowledge,
+		RELATION AS relation,
+		FOCUS_CODE AS focusCode,
+		JOB_ID AS jobId,
+		NVL(INCOME, 0) AS income,
+		NVL(ASSETS, 0) AS assets
 		FROM LIFE_YEAR_LOG
 		WHERE LIFE_ID = #{lifeId}
 		ORDER BY AGE
@@ -503,98 +510,103 @@
 	     1. 실제로 겪은 역사 사건(인생 기록에 남은 HIST 이벤트)의 출처 → 2. 태어난 나라의 살았던 연대 통계 출처, 최대 12개 -->
 	<select id="selectFilmSources" parameterType="int" resultType="string">
 		SELECT TITLE FROM (
-			SELECT s.TITLE AS TITLE, MIN(x.ORD) AS ORD
-			FROM (
-				SELECT h.SOURCE_ID AS SID, 1 AS ORD
-				FROM LIFE_EVENT_LOG e
-				JOIN GAME_EVENT g ON g.EVENT_ID = e.EVENT_ID
-				JOIN HISTORY_EVENT h ON h.EVENT_ID = g.HIST_EVENT_ID
-				WHERE e.LIFE_ID = #{lifeId}
-				UNION ALL
-				SELECT c.SOURCE_ID AS SID, 2 AS ORD
-				FROM LIFE l
-				JOIN COUNTRY_STAT c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
-				WHERE l.LIFE_ID = #{lifeId}
-				  AND c.DECADE BETWEEN TRUNC(l.BIRTH_YEAR / 10) * 10
-				                   AND TRUNC((l.BIRTH_YEAR + NVL(l.DEATH_AGE, l.CURRENT_AGE)) / 10) * 10
-			) x
-			JOIN DATA_SOURCE s ON s.SOURCE_ID = x.SID
-			WHERE s.TITLE IS NOT NULL
-			GROUP BY s.TITLE
-			ORDER BY MIN(x.ORD), s.TITLE
+		SELECT s.TITLE AS TITLE, MIN(x.ORD) AS ORD
+		FROM (
+		SELECT h.SOURCE_ID AS SID, 1 AS ORD
+		FROM LIFE_EVENT_LOG e
+		JOIN GAME_EVENT g ON g.EVENT_ID = e.EVENT_ID
+		JOIN HISTORY_EVENT h ON h.EVENT_ID = g.HIST_EVENT_ID
+		WHERE e.LIFE_ID = #{lifeId}
+		UNION ALL
+		SELECT c.SOURCE_ID AS SID, 2 AS ORD
+		FROM LIFE l
+		JOIN COUNTRY_STAT c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
+		WHERE l.LIFE_ID = #{lifeId}
+		AND c.DECADE BETWEEN TRUNC(l.BIRTH_YEAR / 10) * 10
+		AND TRUNC((l.BIRTH_YEAR + NVL(l.DEATH_AGE, l.CURRENT_AGE)) / 10) * 10
+		) x
+		JOIN DATA_SOURCE s ON s.SOURCE_ID = x.SID
+		WHERE s.TITLE IS NOT NULL
+		GROUP BY s.TITLE
+		ORDER BY MIN(x.ORD), s.TITLE
 		)
 		WHERE ROWNUM &lt;= 12
 	</select>
 
-	<!-- C03 나라 패널: 그해와 가장 가까운 연대의 나라 통계 + 권역 이름 + 출처 (권역 진학률·산업 비율은 selectRegionStat)
+	<!-- C03 나라 패널: 그해와 가장 가까운 연대의 나라 통계 + 권역 이름 + 출처 (권역 진학률·산업 비율은
+	selectRegionStat)
 	     cond: countryCode, year -->
-	<select id="selectCountryInfo" parameterType="map" resultType="com.example.demo.engine.CountryInfoDTO">
+	<select id="selectCountryInfo" parameterType="map"
+		resultType="com.example.demo.engine.CountryInfoDTO">
 		SELECT * FROM (
-			SELECT s.COUNTRY_CODE       AS countryCode,
-			       c.NAME_KO            AS nameKo,
-			       g.REGION_NAME        AS regionName,
-			       s.DECADE             AS decade,
-			       s.POPULATION         AS population,
-			       s.BIRTHS             AS births,
-			       s.DEATHS             AS deaths,
-			       s.LIFE_EXPECTANCY    AS lifeExpectancy,
-			       s.INFANT_MORTALITY   AS infantMortality,
-			       s.U5_MORTALITY       AS u5Mortality,
-			       s.GDP_PER_CAPITA     AS gdpPerCapita,
-			       s.URBAN_RATE         AS urbanRate,
-			       s.SEX_RATIO_BIRTH    AS sexRatioBirth,
-			       s.TFR                AS tfr,
-			       s.UNEMPLOYMENT_RATE  AS unemploymentRate,
-			       s.NET_MIGRATION_RATE AS netMigrationRate,
-			       s.IS_ESTIMATED       AS isEstimated,
-			       d.TITLE              AS sourceTitle
-			FROM COUNTRY_STAT s
-			JOIN COUNTRY c ON s.COUNTRY_CODE = c.COUNTRY_CODE
-			LEFT JOIN REGION g ON g.REGION_CODE = c.REGION_CODE
-			LEFT JOIN DATA_SOURCE d ON d.SOURCE_ID = s.SOURCE_ID
-			WHERE s.COUNTRY_CODE = #{countryCode}
-			ORDER BY ABS(s.DECADE - TRUNC(#{year} / 10) * 10)
+		SELECT s.COUNTRY_CODE AS countryCode,
+		c.NAME_KO AS nameKo,
+		g.REGION_NAME AS regionName,
+		s.DECADE AS decade,
+		s.POPULATION AS population,
+		s.BIRTHS AS births,
+		s.DEATHS AS deaths,
+		s.LIFE_EXPECTANCY AS lifeExpectancy,
+		s.INFANT_MORTALITY AS infantMortality,
+		s.U5_MORTALITY AS u5Mortality,
+		s.GDP_PER_CAPITA AS gdpPerCapita,
+		s.URBAN_RATE AS urbanRate,
+		s.SEX_RATIO_BIRTH AS sexRatioBirth,
+		s.TFR AS tfr,
+		s.UNEMPLOYMENT_RATE AS unemploymentRate,
+		s.NET_MIGRATION_RATE AS netMigrationRate,
+		s.IS_ESTIMATED AS isEstimated,
+		d.TITLE AS sourceTitle
+		FROM COUNTRY_STAT s
+		JOIN COUNTRY c ON s.COUNTRY_CODE = c.COUNTRY_CODE
+		LEFT JOIN REGION g ON g.REGION_CODE = c.REGION_CODE
+		LEFT JOIN DATA_SOURCE d ON d.SOURCE_ID = s.SOURCE_ID
+		WHERE s.COUNTRY_CODE = #{countryCode}
+		ORDER BY ABS(s.DECADE - TRUNC(#{year} / 10) * 10)
 		)
 		WHERE ROWNUM = 1
 	</select>
 
 	<!-- 고르기를 기다리는 선택 이벤트의 상황 문장 (이어하기 때 선택 창 다시 띄우기) -->
-	<select id="selectPendingText" parameterType="com.example.demo.engine.LifeDTO" resultType="string">
+	<select id="selectPendingText"
+		parameterType="com.example.demo.engine.LifeDTO" resultType="string">
 		SELECT LOG_TEXT FROM (
-			SELECT LOG_TEXT FROM LIFE_EVENT_LOG
-			WHERE LIFE_ID = #{lifeId}
-			  AND EVENT_ID = #{pendingEventId}
-			  AND CHOICE_ID IS NULL
-			ORDER BY LOG_ID DESC
+		SELECT LOG_TEXT FROM LIFE_EVENT_LOG
+		WHERE LIFE_ID = #{lifeId}
+		AND EVENT_ID = #{pendingEventId}
+		AND CHOICE_ID IS NULL
+		ORDER BY LOG_ID DESC
 		) WHERE ROWNUM = 1
 	</select>
 
 	<!-- C10: 기다리는 선택 이벤트를 작년 나이에 이미 골랐는지 (골랐는데 아직 기다리면 = 이민 목적지 고르는 중) -->
-	<select id="countPendingChosen" parameterType="com.example.demo.engine.LifeDTO" resultType="int">
+	<select id="countPendingChosen"
+		parameterType="com.example.demo.engine.LifeDTO" resultType="int">
 		SELECT COUNT(*) FROM LIFE_EVENT_LOG
 		WHERE LIFE_ID = #{lifeId}
-		  AND EVENT_ID = #{pendingEventId}
-		  AND CHOICE_ID IS NOT NULL
-		  AND AGE = #{currentAge} - 1
+		AND EVENT_ID = #{pendingEventId}
+		AND CHOICE_ID IS NOT NULL
+		AND AGE = #{currentAge} - 1
 	</select>
 
 	<!-- ================= C06 진학 ================= -->
 
 	<!-- 사는 나라가 속한 권역의 그해 진학률 (그 연대가 없으면 가장 가까운 연대) -->
-	<select id="selectRegionStat" parameterType="com.example.demo.engine.LifeDTO"
+	<select id="selectRegionStat"
+		parameterType="com.example.demo.engine.LifeDTO"
 		resultType="com.example.demo.engine.RegionStatDTO">
 		SELECT * FROM (
-			SELECT r.ENROLL_ELEM   AS enrollElem,
-			       r.ENROLL_MIDDLE AS enrollMiddle,
-			       r.ENROLL_HIGH   AS enrollHigh,
-			       r.ENROLL_UNI    AS enrollUni,
-			       r.AGRI_RATE     AS agriRate,
-			       r.INDUSTRY_RATE AS industryRate,
-			       r.SERVICE_RATE  AS serviceRate
-			FROM REGION_STAT r
-			JOIN COUNTRY c ON r.REGION_CODE = c.REGION_CODE
-			WHERE c.COUNTRY_CODE = #{currentCountry}
-			ORDER BY ABS(r.DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
+		SELECT r.ENROLL_ELEM AS enrollElem,
+		r.ENROLL_MIDDLE AS enrollMiddle,
+		r.ENROLL_HIGH AS enrollHigh,
+		r.ENROLL_UNI AS enrollUni,
+		r.AGRI_RATE AS agriRate,
+		r.INDUSTRY_RATE AS industryRate,
+		r.SERVICE_RATE AS serviceRate
+		FROM REGION_STAT r
+		JOIN COUNTRY c ON r.REGION_CODE = c.REGION_CODE
+		WHERE c.COUNTRY_CODE = #{currentCountry}
+		ORDER BY ABS(r.DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
 		)
 		WHERE ROWNUM = 1
 	</select>
@@ -602,34 +614,36 @@
 	<!-- ================= C06 직업 ================= -->
 
 	<select id="selectJobs" resultType="com.example.demo.engine.JobDTO">
-		SELECT JOB_ID       AS jobId,
-		       JOB_NAME     AS jobName,
-		       REQUIRED_EDU AS requiredEdu,
-		       INDUSTRY     AS industry,
-		       INCOME_RATE  AS incomeRate
+		SELECT JOB_ID AS jobId,
+		JOB_NAME AS jobName,
+		REQUIRED_EDU AS requiredEdu,
+		INDUSTRY AS industry,
+		INCOME_RATE AS incomeRate
 		FROM JOB
 	</select>
 
 	<!-- 진행 화면 퀘스트 칸: 이 인생에서 고른 퀘스트 (읽기만, LIFE_QUEST·QUEST 는 민승님 데이터) -->
-	<select id="selectLifeQuests" parameterType="int" resultType="com.example.demo.engine.LifeQuestDTO">
-		SELECT q.QUEST_ID    AS questId,
-		       q.QUEST_NAME  AS questName,
-		       q.DESCRIPTION AS description,
-		       lq.ACHIEVED   AS achieved,
-		       q.QUEST_TYPE  AS questType,
-		       q.TARGET_VALUE AS targetValue
+	<select id="selectLifeQuests" parameterType="int"
+		resultType="com.example.demo.engine.LifeQuestDTO">
+		SELECT q.QUEST_ID AS questId,
+		q.QUEST_NAME AS questName,
+		q.DESCRIPTION AS description,
+		lq.ACHIEVED AS achieved,
+		q.QUEST_TYPE AS questType,
+		q.TARGET_VALUE AS targetValue
 		FROM LIFE_QUEST lq
 		JOIN QUEST q ON q.QUEST_ID = lq.QUEST_ID
 		WHERE lq.LIFE_ID = #{lifeId}
 		ORDER BY q.QUEST_ID
 	</select>
 
-	<select id="selectJob" parameterType="string" resultType="com.example.demo.engine.JobDTO">
-		SELECT JOB_ID       AS jobId,
-		       JOB_NAME     AS jobName,
-		       REQUIRED_EDU AS requiredEdu,
-		       INDUSTRY     AS industry,
-		       INCOME_RATE  AS incomeRate
+	<select id="selectJob" parameterType="string"
+		resultType="com.example.demo.engine.JobDTO">
+		SELECT JOB_ID AS jobId,
+		JOB_NAME AS jobName,
+		REQUIRED_EDU AS requiredEdu,
+		INDUSTRY AS industry,
+		INCOME_RATE AS incomeRate
 		FROM JOB
 		WHERE JOB_ID = #{jobId}
 	</select>
@@ -637,197 +651,197 @@
 	<!-- ================= C07 사망 원인·최종 결과 ================= -->
 
 	<!-- 사는 나라 권역의 그 나이대 사망 원인 비율 (그해와 가장 가까운 연대) -->
-	<select id="selectDeathCauses" parameterType="com.example.demo.engine.DeathCauseDTO"
+	<select id="selectDeathCauses"
+		parameterType="com.example.demo.engine.DeathCauseDTO"
 		resultType="com.example.demo.engine.DeathCauseDTO">
 		SELECT d.CAUSE_NAME AS causeName,
-		       d.RATIO      AS ratio
+		d.RATIO AS ratio
 		FROM REGION_DEATH_CAUSE d
 		JOIN COUNTRY c ON d.REGION_CODE = c.REGION_CODE
 		WHERE c.COUNTRY_CODE = #{countryCode}
-		  AND d.AGE_GROUP = #{ageGroup}
-		  AND d.DECADE = (
-			SELECT DECADE FROM (
-				SELECT d2.DECADE
-				FROM REGION_DEATH_CAUSE d2
-				JOIN COUNTRY c2 ON d2.REGION_CODE = c2.REGION_CODE
-				WHERE c2.COUNTRY_CODE = #{countryCode}
-				  AND d2.AGE_GROUP = #{ageGroup}
-				ORDER BY ABS(d2.DECADE - TRUNC(#{yearNo} / 10) * 10)
-			)
-			WHERE ROWNUM = 1
-		  )
+		AND d.AGE_GROUP = #{ageGroup}
+		AND d.DECADE = (
+		SELECT DECADE FROM (
+		SELECT d2.DECADE
+		FROM REGION_DEATH_CAUSE d2
+		JOIN COUNTRY c2 ON d2.REGION_CODE = c2.REGION_CODE
+		WHERE c2.COUNTRY_CODE = #{countryCode}
+		AND d2.AGE_GROUP = #{ageGroup}
+		ORDER BY ABS(d2.DECADE - TRUNC(#{yearNo} / 10) * 10)
+		)
+		WHERE ROWNUM = 1
+		)
 	</select>
 
 	<!-- 평균 소득 (소득이 있던 해만)
 	     연도 기록(LIFE_YEAR_LOG)에는 죽은 해가 저장되지 않으므로, 죽은 해 소득(#{income})도 소득이 있으면 같이 평균에 넣음 -->
-	<select id="selectAvgIncome" parameterType="com.example.demo.engine.LifeDTO" resultType="long">
+	<select id="selectAvgIncome" parameterType="com.example.demo.engine.LifeDTO"
+		resultType="long">
 		SELECT ROUND(AVG(INCOME)) FROM (
-			SELECT INCOME
-			FROM LIFE_YEAR_LOG
-			WHERE LIFE_ID = #{lifeId}
-			  AND INCOME > 0
-			UNION ALL
-			SELECT #{income} FROM dual WHERE #{income} > 0
+		SELECT INCOME
+		FROM LIFE_YEAR_LOG
+		WHERE LIFE_ID = #{lifeId}
+		AND INCOME > 0
+		UNION ALL
+		SELECT #{income} FROM dual WHERE #{income} > 0
 		)
 	</select>
 
 	<!-- 소득 상위 % 계산용: 등록된 나라 인구 중 "1인당 GDP가 내 평균 소득보다 낮은 나라"에 사는 인구 비율 (%)
 	     연대는 사망한 해와 가장 가까운 연대 -->
-	<select id="selectPoorerPct" parameterType="com.example.demo.engine.LifeDTO" resultType="double">
-		SELECT NVL(SUM(CASE WHEN s.GDP_PER_CAPITA &lt; #{avgIncome} THEN s.POPULATION ELSE 0 END), 0) * 100
-		       / NULLIF(SUM(s.POPULATION), 0)
+	<select id="selectPoorerPct" parameterType="com.example.demo.engine.LifeDTO"
+		resultType="double">
+		SELECT NVL(SUM(CASE WHEN s.GDP_PER_CAPITA &lt; #{avgIncome} THEN
+		s.POPULATION ELSE 0 END), 0) * 100
+		/ NULLIF(SUM(s.POPULATION), 0)
 		FROM COUNTRY_STAT s
 		JOIN COUNTRY c ON s.COUNTRY_CODE = c.COUNTRY_CODE
 		WHERE c.IS_ACTIVE = 'Y'
-		  AND s.POPULATION IS NOT NULL
-		  AND s.GDP_PER_CAPITA IS NOT NULL
-		  AND s.DECADE = (
-			SELECT DECADE FROM (
-				SELECT DECADE FROM COUNTRY_STAT
-				ORDER BY ABS(DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
-			)
-			WHERE ROWNUM = 1
-		  )
+		AND s.POPULATION IS NOT NULL
+		AND s.GDP_PER_CAPITA IS NOT NULL
+		AND s.DECADE = (
+		SELECT DECADE FROM (
+		SELECT DECADE FROM COUNTRY_STAT
+		ORDER BY ABS(DECADE - TRUNC((#{birthYear} + #{currentAge}) / 10) * 10)
+		)
+		WHERE ROWNUM = 1
+		)
 	</select>
 
 	<!-- ================= 실제 플레이어 데이터 (11/25 동현님) ================= -->
 
 	<!-- 메인 '방금 시작된 인생': 실제로 태어난 인생 최근 n개 (포기한 인생도 태어난 건 맞아서 포함) -->
-	<select id="selectLiveBorn" parameterType="int" resultType="com.example.demo.engine.LiveLifeDTO">
+	<select id="selectLiveBorn" parameterType="int"
+		resultType="com.example.demo.engine.LiveLifeDTO">
 		SELECT * FROM (
-			SELECT l.LIFE_ID       AS lifeId,
-			       l.NAME          AS name,
-			       l.GENDER        AS gender,
-			       l.BIRTH_COUNTRY AS countryCode,
-			       c.NAME_KO       AS countryName,
-			       l.BIRTH_YEAR    AS birthYear,
-			       NVL(l.ORIGIN_CLASS, l.WEALTH_CLASS) AS wealthClass,
-			       l.STATUS        AS status,
-			       l.CURRENT_AGE   AS currentAge,
-			       l.DEATH_AGE     AS deathAge,
-			       ROUND((SYSDATE - l.CREATED_AT) * 86400) AS agoSec
-			FROM LIFE l
-			LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
-			ORDER BY l.CREATED_AT DESC
+		SELECT l.LIFE_ID AS lifeId,
+		l.NAME AS name,
+		l.GENDER AS gender,
+		l.BIRTH_COUNTRY AS countryCode,
+		c.NAME_KO AS countryName,
+		l.BIRTH_YEAR AS birthYear,
+		NVL(l.ORIGIN_CLASS, l.WEALTH_CLASS) AS wealthClass,
+		l.STATUS AS status,
+		l.CURRENT_AGE AS currentAge,
+		l.DEATH_AGE AS deathAge,
+		ROUND((SYSDATE - l.CREATED_AT) * 86400) AS agoSec
+		FROM LIFE l
+		LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
+		ORDER BY l.CREATED_AT DESC
 		)
 		WHERE ROWNUM &lt;= #{n}
 	</select>
 
-	<!-- 메인 지구본 '태어남' (11/30 동현님: 실시간 유저 기준): 지금 플레이 중인 인생 (10분 안에 한 해라도 진행한 것) n개
+	<!-- 메인 지구본 '태어남' (11/30 동현님: 실시간 유저 기준): 지금 플레이 중인 인생 (10분 안에 한 해라도 진행한 것)
+	n개
 	     위치는 지금 사는 나라 (이민 갔으면 그 나라), agoSec = 마지막으로 진행한 지 몇 초 -->
-	<select id="selectLiveNow" parameterType="int" resultType="com.example.demo.engine.LiveLifeDTO">
+	<select id="selectLiveNow" parameterType="int"
+		resultType="com.example.demo.engine.LiveLifeDTO">
 		SELECT * FROM (
-			SELECT l.LIFE_ID         AS lifeId,
-			       l.NAME            AS name,
-			       l.GENDER          AS gender,
-			       l.CURRENT_COUNTRY AS countryCode,
-			       c.NAME_KO         AS countryName,
-			       l.BIRTH_YEAR      AS birthYear,
-			       l.STATUS          AS status,
-			       l.CURRENT_AGE     AS currentAge,
-			       ROUND((SYSDATE - l.LAST_PLAYED_AT) * 86400) AS agoSec
-			FROM LIFE l
-			LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.CURRENT_COUNTRY
-			WHERE l.STATUS = 'PLAYING'
-			  AND l.LAST_PLAYED_AT &gt; SYSDATE - 10 / 1440
-			ORDER BY l.LAST_PLAYED_AT DESC
+		SELECT l.LIFE_ID AS lifeId,
+		l.NAME AS name,
+		l.GENDER AS gender,
+		l.CURRENT_COUNTRY AS countryCode,
+		c.NAME_KO AS countryName,
+		l.BIRTH_YEAR AS birthYear,
+		l.STATUS AS status,
+		l.CURRENT_AGE AS currentAge,
+		ROUND((SYSDATE - l.LAST_PLAYED_AT) * 86400) AS agoSec
+		FROM LIFE l
+		LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.CURRENT_COUNTRY
+		WHERE l.STATUS = 'PLAYING'
+		AND l.LAST_PLAYED_AT &gt; SYSDATE - 10 / 1440
+		ORDER BY l.LAST_PLAYED_AT DESC
 		)
 		WHERE ROWNUM &lt;= #{n}
 	</select>
 
-	<!-- 메인 지구본 아래 숫자: 지금 플레이 중(10분 안) · 오늘(한국 날짜) 태어난 인생 · 오늘 떠난 인생 (DB 시각은 UTC → +9시간) -->
+	<!-- 메인 지구본 아래 숫자: 지금 플레이 중(10분 안) · 오늘(한국 날짜) 태어난 인생 · 오늘 떠난 인생 (DB 시각은 UTC
+	→ +9시간) -->
 	<select id="selectLiveCounts" resultType="map">
 		SELECT
-			(SELECT COUNT(*) FROM LIFE WHERE STATUS = 'PLAYING' AND LAST_PLAYED_AT &gt; SYSDATE - 10 / 1440) AS "playing",
-			(SELECT COUNT(*) FROM LIFE WHERE CREATED_AT &gt;= TRUNC(SYSDATE + 9 / 24) - 9 / 24) AS "bornToday",
-			(SELECT COUNT(*) FROM LIFE WHERE STATUS = 'ENDED' AND ENDED_AT &gt;= TRUNC(SYSDATE + 9 / 24) - 9 / 24) AS "diedToday"
+		(SELECT COUNT(*) FROM LIFE WHERE STATUS = 'PLAYING' AND LAST_PLAYED_AT
+		&gt; SYSDATE - 10 / 1440) AS "playing",
+		(SELECT COUNT(*) FROM LIFE WHERE CREATED_AT &gt;= TRUNC(SYSDATE + 9 /
+		24) - 9 / 24) AS "bornToday",
+		(SELECT COUNT(*) FROM LIFE WHERE STATUS = 'ENDED' AND ENDED_AT &gt;=
+		TRUNC(SYSDATE + 9 / 24) - 9 / 24) AS "diedToday"
 		FROM dual
 	</select>
 
 	<!-- 메인 '방금 끝난 인생': 세상을 떠난 인생 최근 n개 -->
-	<select id="selectLiveDied" parameterType="int" resultType="com.example.demo.engine.LiveLifeDTO">
+	<select id="selectLiveDied" parameterType="int"
+		resultType="com.example.demo.engine.LiveLifeDTO">
 		SELECT * FROM (
-			SELECT l.LIFE_ID       AS lifeId,
-			       l.NAME          AS name,
-			       l.GENDER        AS gender,
-			       l.BIRTH_COUNTRY AS countryCode,
-			       c.NAME_KO       AS countryName,
-			       l.BIRTH_YEAR    AS birthYear,
-			       l.STATUS        AS status,
-			       l.DEATH_AGE     AS deathAge,
-			       l.DEATH_CAUSE   AS deathCause,
-			       ROUND((SYSDATE - l.ENDED_AT) * 86400) AS agoSec
-			FROM LIFE l
-			LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
-			WHERE l.STATUS = 'ENDED'
-			  AND l.ENDED_AT IS NOT NULL
-			ORDER BY l.ENDED_AT DESC
+		SELECT l.LIFE_ID AS lifeId,
+		l.NAME AS name,
+		l.GENDER AS gender,
+		l.BIRTH_COUNTRY AS countryCode,
+		c.NAME_KO AS countryName,
+		l.BIRTH_YEAR AS birthYear,
+		l.STATUS AS status,
+		l.DEATH_AGE AS deathAge,
+		l.DEATH_CAUSE AS deathCause,
+		ROUND((SYSDATE - l.ENDED_AT) * 86400) AS agoSec
+		FROM LIFE l
+		LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
+		WHERE l.STATUS = 'ENDED'
+		AND l.ENDED_AT IS NOT NULL
+		ORDER BY l.ENDED_AT DESC
 		)
 		WHERE ROWNUM &lt;= #{n}
 	</select>
 
 	<!-- 진행 화면 '같은 해에 태어난 사람들': 다른 플레이어의 인생 (내 다른 인생 · 포기한 인생은 뺌)
-	     같은 연대 안에서 태어난 해가 가까운 순 → 최근에 플레이한 순, 8명까지 읽어 이름이 겹치는 사람을 빼고 4명 (EngineService.realPeers)
+	     같은 연대 안에서 태어난 해가 가까운 순 → 최근에 플레이한 순, 8명까지 읽어 이름이 겹치는 사람을 빼고 4명
+	(EngineService.realPeers)
 	     내 나이였을 때의 기록(LIFE_YEAR_LOG)이 있으면 그해 직업 · 사는 나라 -->
-	<select id="selectRealPeers" parameterType="map" resultType="com.example.demo.engine.LiveLifeDTO">
-		SELECT * FROM (
-			SELECT l.LIFE_ID       AS lifeId,
-			       l.NAME          AS name,
-			       l.GENDER        AS gender,
-			       l.BIRTH_COUNTRY AS countryCode,
-			       c.NAME_KO       AS countryName,
-			       l.BIRTH_YEAR    AS birthYear,
-			       l.STATUS        AS status,
-			       l.CURRENT_AGE   AS currentAge,
-			       l.DEATH_AGE     AS deathAge,
-			       l.DEATH_CAUSE   AS deathCause,
-			       y.AGE           AS logAge,
-			       j.JOB_NAME      AS jobName,
-			       y.COUNTRY_CODE  AS yearCountry,
-			       yc.NAME_KO      AS yearCountryName
-			FROM LIFE l
-			LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY
-			LEFT JOIN LIFE_YEAR_LOG y ON y.LIFE_ID = l.LIFE_ID AND y.AGE = #{age}
-			LEFT JOIN JOB j ON j.JOB_ID = y.JOB_ID
-			LEFT JOIN COUNTRY yc ON yc.COUNTRY_CODE = y.COUNTRY_CODE
-			WHERE l.LIFE_ID &lt;&gt; #{lifeId}
-			  AND l.STATUS IN ('PLAYING', 'ENDED')
-			  AND l.BIRTH_YEAR BETWEEN #{decade} AND #{decade} + 9
-			<if test="memberId != null">
-			  AND (l.MEMBER_ID IS NULL OR l.MEMBER_ID &lt;&gt; #{memberId})
-			</if>
-			<if test="guestToken != null">
-			  AND (l.GUEST_TOKEN IS NULL OR l.GUEST_TOKEN &lt;&gt; #{guestToken})
-			</if>
-			ORDER BY ABS(l.BIRTH_YEAR - #{birthYear}), NVL(l.LAST_PLAYED_AT, l.CREATED_AT) DESC
-		)
-		WHERE ROWNUM &lt;= 8
-	</select>
+	<select id="selectRealPeers" parameterType="map"
+		resultType="com.example.demo.engine.LiveLifeDTO"> SELECT * FROM ( SELECT
+		l.LIFE_ID AS lifeId, l.NAME AS name, l.GENDER AS gender, l.BIRTH_COUNTRY
+		AS countryCode, c.NAME_KO AS countryName, l.BIRTH_YEAR AS birthYear,
+		l.STATUS AS status, l.CURRENT_AGE AS currentAge, l.DEATH_AGE AS
+		deathAge, l.DEATH_CAUSE AS deathCause, y.AGE AS logAge, j.JOB_NAME AS
+		jobName, y.COUNTRY_CODE AS yearCountry, yc.NAME_KO AS yearCountryName
+		FROM LIFE l LEFT JOIN COUNTRY c ON c.COUNTRY_CODE = l.BIRTH_COUNTRY LEFT
+		JOIN LIFE_YEAR_LOG y ON y.LIFE_ID = l.LIFE_ID AND y.AGE = #{age} LEFT
+		JOIN JOB j ON j.JOB_ID = y.JOB_ID LEFT JOIN COUNTRY yc ON
+		yc.COUNTRY_CODE = y.COUNTRY_CODE WHERE l.LIFE_ID &lt;&gt; #{lifeId} AND
+		l.STATUS IN ('PLAYING', 'ENDED') AND l.BIRTH_YEAR BETWEEN #{decade} AND
+		#{decade} + 9 <if test="memberId != null">
+			AND (l.MEMBER_ID IS NULL OR l.MEMBER_ID &lt;&gt; #{memberId})
+		</if>
+			<if
+			test="guestToken != null">
+			AND (l.GUEST_TOKEN IS NULL OR l.GUEST_TOKEN &lt;&gt; #{guestToken})
+		</if>
+		ORDER BY ABS(l.BIRTH_YEAR - #{birthYear}), NVL(l.LAST_PLAYED_AT,
+		l.CREATED_AT) DESC ) WHERE ROWNUM &lt;= 8 </select>
 
 	<!-- C22 엔딩 크레딧: 착용 중인 코스튬 (다른 사람 결과 공개 보기에서도 입은 옷이 보이게) -->
 	<select id="selectEquippedWear" parameterType="int" resultType="map">
-		SELECT c.PART       AS "part",
-		       c.IMAGE_PATH AS "look"
+		SELECT c.PART AS "part",
+		c.IMAGE_PATH AS "look"
 		FROM LIFE_COSTUME lc
 		JOIN COSTUME c ON c.COSTUME_ID = lc.COSTUME_ID
 		WHERE lc.LIFE_ID = #{lifeId}
-		  AND lc.IS_EQUIPPED = 'Y'
+		AND lc.IS_EQUIPPED = 'Y'
 	</select>
 
 	<!-- 삶을 마감: 인생에 딸린 기록부터 지우고 인생 지움 (한 번에, 하나라도 실패하면 전부 취소)
 	     포인트 내역은 지우지 않고 인생 번호만 비움 (회원 포인트 기록은 남김) -->
 	<delete id="deleteLife" parameterType="int">
 		BEGIN
-			DELETE FROM LIFE_COSTUME     WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE_QUEST       WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE_TRAIT       WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE_EXPERIENCE  WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE_EVENT_LOG   WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE_YEAR_LOG    WHERE LIFE_ID = #{lifeId};
-			DELETE FROM QA_LOG           WHERE LIFE_ID = #{lifeId};
-			DELETE FROM AI_STORY         WHERE LIFE_ID = #{lifeId};
-			UPDATE POINT_HISTORY SET LIFE_ID = NULL WHERE LIFE_ID = #{lifeId};
-			DELETE FROM LIFE             WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_COSTUME WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_QUEST WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_TRAIT WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_EXPERIENCE WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_EVENT_LOG WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE_YEAR_LOG WHERE LIFE_ID = #{lifeId};
+		DELETE FROM QA_LOG WHERE LIFE_ID = #{lifeId};
+		DELETE FROM AI_STORY WHERE LIFE_ID = #{lifeId};
+		UPDATE POINT_HISTORY SET LIFE_ID = NULL WHERE LIFE_ID = #{lifeId};
+		DELETE FROM LIFE WHERE LIFE_ID = #{lifeId};
 		END;
 	</delete>
 

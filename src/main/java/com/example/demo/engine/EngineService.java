@@ -5361,6 +5361,7 @@ public class EngineService {
 	// 이벤트 결과 하나를 인생에 반영 (일반 이벤트, 고른 선택지 공통)
 	// age: 이벤트가 일어난 나이, choiceId: 선택지 번호 (일반 이벤트는 null)
 	private void applyEvent(LifeDTO life, EventResultDTO e, int age, Integer choiceId) {
+		String baseText = e.getLogText(); // C11 비동기: 아래에서 장례비·금액 등을 덧붙이기 전 기본 문구
 		// 5세 이하 아이가 겪은 역사 사건(전쟁·기근 …): 무슨 일인지 다 알지 못해 행복은 1/3만,
 		//   피난·굶주림으로 몸은 상하니 건강은 70% (11/23 동현님: 아기 행복·건강이 너무 크게 떨어짐)
 		if ("HIST".equals(e.getEventType()) && age <= 5) {
@@ -5447,7 +5448,10 @@ public class EngineService {
 		engineDao.insertExperience(exp);
 
 		// 6. 인생 기록 문장 저장 (C03 기록 화면, C11 AI 서술 대상 표시)
-		saveEventLog(life, age, e.getEventId(), choiceId, e.getLogText(), e.isAi());
+		int logId = saveEventLog(life, age, e.getEventId(), choiceId, e.getLogText(), e.isAi());
+		e.setLogId(logId); // 화면이 나중에 AI 문장이 오면 이 번호로 줄을 찾음
+		// C11 비동기: AI 서술 대상이면 커밋 뒤 백그라운드에서 AI 문장으로 교체 (덧붙인 장례비·금액 문장은 유지)
+		eventService.narrateLater(life.getLifeId(), logId, e, baseText, e.getLogText());
 	}
 
 	private static final java.util.regex.Pattern SERIOUS_W = java.util.regex.Pattern.compile("암|심장|뇌졸중|수술|중상|크게 다쳤|치매|큰 병");
@@ -5491,7 +5495,7 @@ public class EngineService {
 			saveEventLog(life, age, eventId, choiceId, text, false);
 		}
 
-		private void saveEventLog(LifeDTO life, int age, String eventId, Integer choiceId, String text, boolean ai) {
+		private int saveEventLog(LifeDTO life, int age, String eventId, Integer choiceId, String text, boolean ai) {
 			EventLogDTO log = new EventLogDTO();
 			log.setLifeId(life.getLifeId());
 			log.setAge(age);
@@ -5501,6 +5505,7 @@ public class EngineService {
 			log.setLogText(text);
 			log.setIsAi(ai ? "Y" : "N");
 			engineDao.insertEventLog(log);
+			return log.getLogId(); // C11 비동기: selectKey 가 넣어 준 기록 번호
 		}
 	// ================= C09 선택 이벤트: 선택지 고르기 =================
 	// 선택 이벤트는 작년(나이+1 하기 전)에 일어났으므로 그 나이로 기록

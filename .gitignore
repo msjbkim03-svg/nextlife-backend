@@ -36,3 +36,5 @@ application-secret.properties
 
 *.json
 !package*.json
+
+logs/

@@ -150,6 +150,13 @@
 	<select id="selectEvent" parameterType="String"
 		resultType="com.example.demo.event.dto.GameEventDTO">
 		SELECT * FROM GAME_EVENT WHERE EVENT_ID = #{eventId}
-	</select>
+		</select>
+
+	<!-- C11 AI 서술 비동기: 기본 문구로 먼저 저장한 기록을 AI 문장으로 교체 (이미 AI면 다시 바꾸지 않음) -->
+	<update id="updateNarration" parameterType="map">
+		UPDATE LIFE_EVENT_LOG
+		SET LOG_TEXT = #{text}, IS_AI = 'Y'
+		WHERE LOG_ID = #{logId} AND IS_AI = 'N'
+	</update>
 
 </mapper>

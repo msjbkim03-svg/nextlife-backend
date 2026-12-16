@@ -127,5 +127,13 @@ public class EventDAO {
 	public GameEventDTO selectEvent(String eventId) {
 		return mybatis.selectOne("Event.selectEvent", eventId);
 	}
-	
+
+	// C11 AI 서술 비동기: 기록 한 줄을 AI 문장으로 교체 (바뀐 줄 수 반환, 0이면 이미 바뀌었거나 없는 기록)
+	public int updateNarration(int logId, String text) {
+		Map<String, Object> param = new HashMap<>();
+		param.put("logId", logId);
+		param.put("text", text);
+		return mybatis.update("Event.updateNarration", param);
+	}
+
 }

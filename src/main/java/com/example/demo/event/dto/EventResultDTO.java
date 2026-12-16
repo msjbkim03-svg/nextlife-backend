@@ -2,6 +2,8 @@ package com.example.demo.event.dto;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 public class EventResultDTO {
 	private String eventId;
 	private String eventType; // LIFE, HIST
@@ -28,11 +30,32 @@ public class EventResultDTO {
 
 	private boolean needDestination; // 목적지를 골라야 하는지 (떠난다 선택 후)
 	private List<DestinationDTO> destinations; // 목적지 후보
-	
+
 	private boolean ai; // AI가 쓴 문장인지 (C11, LIFE_EVENT_LOG.IS_AI)
+
+	@JsonIgnore
+	private String aiPrompt; // C11 비동기: 이벤트가 생긴 순간의 상황으로 만든 Gemini 질문 (화면에는 안 보냄)
 	
+	private Integer logId; // C11 비동기: 저장된 기록 번호 (AI 문장이 오면 화면이 이 번호로 줄을 찾아 교체)
+
 	private int prisonYears; // 위험한 제안에서 붙잡혔을 때 징역 햇수 (엔진 PRISON), 나머지는 0
 
+	public String getAiPrompt() {
+		return aiPrompt;
+	}
+
+	public void setAiPrompt(String aiPrompt) {
+		this.aiPrompt = aiPrompt;
+	}
+
+	public Integer getLogId() {
+		return logId;
+	}
+
+	public void setLogId(Integer logId) {
+		this.logId = logId;
+	}
+	
 	public boolean isAi() {
 		return ai;
 	}
@@ -200,7 +223,7 @@ public class EventResultDTO {
 	public void setDestinations(List<DestinationDTO> destinations) {
 		this.destinations = destinations;
 	}
-	
+
 	public int getPrisonYears() {
 		return prisonYears;
 	}

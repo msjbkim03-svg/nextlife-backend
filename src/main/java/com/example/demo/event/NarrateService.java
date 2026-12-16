@@ -2,17 +2,19 @@ package com.example.demo.event;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
+import java.util.concurrent.ThreadPoolExecutor;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.example.demo.engine.LifeDTO;
 import com.example.demo.event.dto.EventResultDTO;
@@ -26,9 +28,9 @@ public class NarrateService {
 
 	private static final Logger log = LoggerFactory.getLogger(NarrateService.class);
 
-	private static final int TIMEOUT_SEC = 4; // 평균 응답 2초 안팎 + 여유, 넘으면 기본 문구
 	private static final int MAX_LEN = 200; // LOG_TEXT 1000바이트 (한글 약 330자) 안에 여유 있게
 	private static final int POOL_SIZE = 8; // Gemini 동시 호출 일꾼 수 (발표 때 여러 명 동시 플레이 기준)
+	private static final int QUEUE_SIZE = 100; // 일꾼이 다 바쁠 때 기다릴 수 있는 요청 수 (넘으면 기본 문구)
 
 	// AI 역할과 규칙 (사용자는 못 봄)
 	private static final String SYSTEM_PROMPT = """
@@ -50,26 +52,37 @@ public class NarrateService {
 
 	private ChatClient gemini;
 	private EventDAO eDAO;
+	private SimpMessagingTemplate messaging; // STOMP 로 화면에 알림 (채팅과 같은 방식)
 
 	@Value("${narrate.enabled:true}") // 시뮬레이션처럼 많이 돌릴 때는 false로 끔
 	private boolean enabled;
 
 	// AI 서술 전용 일꾼 (자바 공용 풀과 섞이지 않게). 데몬 스레드라 서버 종료를 막지 않음
-	private final ExecutorService pool = Executors.newFixedThreadPool(POOL_SIZE, task -> {
-		Thread t = new Thread(task, "narrate");
-		t.setDaemon(true);
-		return t;
-	});
+	// 대기열 크기를 제한해서 사용자가 몰려도 요청이 끝없이 쌓이지 않게 함 (넘치면 거절 → 기본 문구 유지)
+	private final ThreadPoolTaskExecutor pool = createPool();
 
-	NarrateService(ChatClient.Builder builder, EventDAO eDAO) {
+	private static ThreadPoolTaskExecutor createPool() {
+		ThreadPoolTaskExecutor ex = new ThreadPoolTaskExecutor();
+		ex.setCorePoolSize(POOL_SIZE);
+		ex.setMaxPoolSize(POOL_SIZE);
+		ex.setQueueCapacity(QUEUE_SIZE);
+		ex.setThreadNamePrefix("narrate-");
+		ex.setDaemon(true);
+		ex.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy()); // 넘치면 예외 → 호출한 쪽에서 기본 문구
+		ex.initialize();
+		return ex;
+	}
+
+	NarrateService(ChatClient.Builder builder, EventDAO eDAO, SimpMessagingTemplate messaging) {
 		this.gemini = builder.build();
 		this.eDAO = eDAO;
+		this.messaging = messaging;
 	}
 
 	// 서버가 꺼질 때 일꾼 정리
 	@PreDestroy
 	void close() {
-		pool.shutdownNow();
+		pool.shutdown();
 	}
 
 	// 이벤트 하나 서술 (부모님 별세처럼 한 건만 있을 때)
@@ -77,56 +90,93 @@ public class NarrateService {
 		narrateAll(life, List.of(r), age, year);
 	}
 
-	// 올해 이벤트 여러 개 서술: 대상만 골라 동시에 요청하고, 모두 합쳐 TIMEOUT_SEC 안에 온 것만 교체
-	// 성공하면 문장 교체 + ai = true, 실패하면 기본 문구 그대로
+	// 올해 이벤트 서술 준비: 대상만 골라 그 순간의 상황으로 질문을 만들어 둠 (Gemini는 아직 부르지 않음)
+	// 실제 호출은 기록이 저장된 뒤 narrateLater 에서 백그라운드로 → 한 해 진행이 AI 응답을 기다리지 않음
 	public void narrateAll(LifeDTO life, List<EventResultDTO> results, int age, int year) {
 		if (!enabled || results == null || results.isEmpty())
 			return;
+		long start = System.nanoTime(); // [측정] 시작 시각
 
-		// 1. 대상 고르기 + 요청 보내기 (보내기만 하고 기다리지 않음)
-		List<EventResultDTO> targets = new ArrayList<>();
-		List<CompletableFuture<String>> futures = new ArrayList<>();
+		int targets = 0;
 		for (EventResultDTO r : results) {
 			if (!r.isAiNarrate() || r.isChoice())
 				continue;
-			targets.add(r);
-			futures.add(request(life, r, age, year));
-		}
-
-		// 2. 결과 받기: 마감 시각을 하나로 정해서 전체가 TIMEOUT_SEC 를 넘지 않게
-		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SEC);
-		for (int i = 0; i < targets.size(); i++) {
-			EventResultDTO r = targets.get(i);
-			CompletableFuture<String> f = futures.get(i);
 			try {
-				long left = Math.max(0, deadline - System.nanoTime()); // 마감까지 남은 시간
-				String text = clean(f.get(left, TimeUnit.NANOSECONDS));
-				if (text != null) {
-					r.setLogText(text);
-					r.setAi(true);
-				}
+				// 근거 조회(DB)는 지금 해 둠: 백그라운드에서 만들면 그사이 나이·가족이 바뀌어 있을 수 있음
+				r.setAiPrompt(buildInfo(life, r, age, year));
+				targets++;
 			} catch (Exception ex) {
-				// 시간 초과·호출 실패 → 기본 문구 사용 (C11 요구사항 3), 원인은 경고 로그로 한 줄만 남김
-				f.cancel(true); // 아직 안 끝났으면 더 기다리지 않음
-				Throwable root = ex;
-				while (root.getCause() != null) {
-					root = root.getCause(); // 감싼 예외를 벗겨서 진짜 원인 찾기
-				}
-				log.warn("C11 AI 서술 실패, 기본 문구 사용 ({}): {}", r.getEventId(), root.toString());
+				log.warn("C11 AI 서술 준비 실패, 기본 문구 사용 ({}): {}", r.getEventId(), ex.toString());
 			}
+		}
+		// [측정] AI 서술 때문에 한 해 진행이 기다린 시간 (이제 질문 만들기만 함)
+		if (targets > 0) {
+			log.info("[MEASURE] narrate age={} targets={} ai={} waitMs={}", age, targets, 0,
+					(System.nanoTime() - start) / 1_000_000);
 		}
 	}
 
-	// Gemini 요청 하나: 근거 정보(DB 조회)는 지금 스레드에서 만들고, 호출만 전용 일꾼에게 맡김
-	private CompletableFuture<String> request(LifeDTO life, EventResultDTO r, int age, int year) {
+	// 기록이 저장된 뒤 AI 서술 요청 (EngineService 가 기본 문구로 INSERT 한 직후 호출)
+	// 한 해 진행은 @Transactional 이라, 커밋 전에 UPDATE 하면 아직 확정되지 않은 줄을 고치게 됨
+	// → 진행 중인 트랜잭션이 있으면 커밋이 끝난 뒤(afterCommit)에 일꾼에게 맡김
+	// suffix: 엔진이 기본 문구 뒤에 덧붙인 문장 (장례비·유산·금액 등) → AI 문장 뒤에 그대로 다시 붙임
+	public void narrateLater(int lifeId, int logId, String eventId, String prompt, String suffix) {
+		if (!enabled || prompt == null)
+			return;
+		long queued = System.nanoTime(); // [측정] 기본 문구가 저장된 시각
+		Runnable job = () -> submit(lifeId, logId, eventId, prompt, suffix, queued);
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					job.run();
+				}
+			});
+		} else {
+			job.run();
+		}
+	}
+
+	// 일꾼에게 맡기기 (대기열이 꽉 차면 거절 → 기본 문구 그대로)
+	private void submit(int lifeId, int logId, String eventId, String prompt, String suffix, long queued) {
 		try {
-			String userPrompt = buildInfo(life, r, age, year);
-			return CompletableFuture.supplyAsync(() -> {
-				ChatResponse resp = gemini.prompt().system(SYSTEM_PROMPT).user(userPrompt).call().chatResponse();
-				return resp.getResult().getOutput().getText();
-			}, pool);
+			pool.execute(() -> generate(lifeId, logId, eventId, prompt, suffix, queued));
 		} catch (Exception ex) {
-			return CompletableFuture.failedFuture(ex); // 근거 조회가 실패해도 위에서 똑같이 기본 문구 처리
+			log.warn("C11 AI 서술 대기열 초과, 기본 문구 사용 ({}): {}", eventId, ex.toString());
+		}
+	}
+
+	// 백그라운드: Gemini 호출 → 문장 정리 → 기록 UPDATE → 화면에 알림 (실패하면 기본 문구 그대로)
+	private void generate(int lifeId, int logId, String eventId, String prompt, String suffix, long queued) {
+		try {
+			long t0 = System.nanoTime(); // [측정] Gemini 호출 1건 시간
+			ChatResponse resp = gemini.prompt().system(SYSTEM_PROMPT).user(prompt).call().chatResponse();
+			var usage = resp.getMetadata().getUsage(); // [측정] 토큰 사용량
+			log.info("[MEASURE] gemini event={} ms={} in={} out={}", eventId, (System.nanoTime() - t0) / 1_000_000,
+					usage.getPromptTokens(), usage.getCompletionTokens());
+
+			String text = clean(resp.getResult().getOutput().getText());
+			if (text == null) {
+				log.warn("C11 AI 서술 응답이 비었거나 너무 김, 기본 문구 사용 ({})", eventId);
+				return;
+			}
+			text = text + (suffix == null ? "" : suffix); // 엔진이 덧붙인 문장 되살리기
+			int updated = eDAO.updateNarration(logId, text);
+			if (updated > 0) {
+				// 화면이 /topic/narrate/{인생 번호} 를 구독하고 있으면 그 줄을 AI 문장으로 교체
+				// Object 로 받아야 convertAndSend(주소, 내용) 쪽으로 정해짐 (Map 그대로 넘기면 헤더 자리와 헷갈림)
+				Object payload = Map.of("logId", logId, "text", text);
+				messaging.convertAndSend("/topic/narrate/" + lifeId, payload);
+			}
+			// [측정] 기본 문구가 저장된 뒤 AI 문장으로 바뀌기까지 걸린 시간
+			log.info("[MEASURE] async event={} logId={} updated={} delayMs={}", eventId, logId, updated,
+					(System.nanoTime() - queued) / 1_000_000);
+		} catch (Exception ex) {
+			Throwable root = ex;
+			while (root.getCause() != null) {
+				root = root.getCause(); // 감싼 예외를 벗겨서 진짜 원인 찾기
+			}
+			log.warn("C11 AI 서술 실패, 기본 문구 사용 ({}): {}", eventId, root.toString());
 		}
 	}
 

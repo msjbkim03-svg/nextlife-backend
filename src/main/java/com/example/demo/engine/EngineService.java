@@ -2269,20 +2269,20 @@ public class EngineService {
 		} else if (wasIn && "DROPPED".equals(school) && !PRISON_DROP.equals(life.getDropReason())) {
 			// 그만둔 까닭과 그 뒤 (예전엔 '고등학교를 그만두었다'만 덩그러니 나왔음)
 			boolean poorDrop = life.getDropReason() != null && life.getDropReason().contains("형편");
-			notes.add(poorDrop ? "집 사정이 나빠져 " + schoolObj(edu) + " 그만두었다. 일을 해서 살림을 보태야 했다."
-					: "공부가 손에 잡히지 않아 " + schoolObj(edu) + " 그만두었다. 교실보다 바깥이 더 궁금했다.");
+			notes.add(poorDrop ? "집 사정이 나빠져 " + schoolObj(edu) + " 그만두었다. 책가방 대신 일감을 들고 집을 나섰다."
+					: "공부가 손에 잡히지 않아 " + schoolObj(edu) + " 그만두었다. 창밖만 보던 날들이 결국 교실 밖으로 이어졌다.");
 		}
 
 		if ("PRISON".equals(jobBefore) && !inPrison(life)) {
 			int[] pr = prisonSpan(life);
-			notes.add((pr == null ? "" : pr[1] + "년 만에 ") + "형기를 마치고 교도소 문을 나섰다. 익숙하던 거리가 낯설게 보였다."
-					+ " 전과가 있어 일자리를 구하기가 쉽지 않을 것 같았다.");
+			notes.add((pr == null ? "" : pr[1] + "년 만에 ") + "형기를 채우고 교도소 문을 걸어 나왔다. 그사이 거리 풍경이 많이 바뀌어 있었다."
+					+ " 이력서의 빈 몇 해를 무엇으로 채워야 할지 막막했다.");
 		}
 		if ("EMPLOYED".equals(jobBefore) && "RETIRED".equals(life.getJobStatus())) {
 			JobDTO job = jobIdBefore == null ? null : engineDao.selectJob(jobIdBefore);
-			notes.add((job == null ? "일터를 떠나 은퇴 생활을 시작했다." : job.getJobName() + " 일을 끝으로 은퇴 생활을 시작했다.") + pensionText(life));
+			notes.add((job == null ? "출근 가방을 내려놓고 은퇴했다." : job.getJobName() + " 일을 마치고 은퇴했다.") + pensionText(life));
 		} else if (!"RETIRED".equals(jobBefore) && "RETIRED".equals(life.getJobStatus())) {
-			notes.add("정년에 이르렀다." + pensionText(life)); // 일이 없던 사람도 정년 나이에 연금 판정 (jobStep 1-0)
+			notes.add("정년을 맞았다." + pensionText(life)); // 일이 없던 사람도 정년 나이에 연금 판정 (jobStep 1-0)
 		}
 		return notes;
 	}
@@ -2644,7 +2644,7 @@ public class EngineService {
 			life.setAssets(life.getAssets() + resale);
 			life.setHappiness(life.getHappiness() - 4);
 			book(life, OWN_NAME.get(id) + " 판 돈", resale);
-			String note = "빚이 불어나 " + OWN_NAME.get(id) + "를 팔았다. 손에 쥔 돈은 " + won(life, resale) + "뿐이었다.";
+			String note = "빚이 불어나 " + OWN_NAME.get(id) + "를 헐값에 내놓았다. 손에 들어온 돈은 " + won(life, resale) + "뿐이었다.";
 			saveEventLog(life, age, null, null, note);
 			List<EventResultDTO> ev = life.getEvents() == null ? new ArrayList<>() : new ArrayList<>(life.getEvents());
 			ev.add(noteEvent(note));
@@ -2676,7 +2676,7 @@ public class EngineService {
 		boolean mktOk = extreme || ms.mktL == null || age - ms.mktL >= 3;
 		String nm = "STOCK".equals(t) ? "주식" : "WORLD".equals(t) ? "해외 지수" : INV_NAME.get(t);
 		if (r <= -0.18 && mktOk) {
-			note = ("STOCK".equals(t) ? "증시가 무너져 맡긴 돈의 " : "시세가 곤두박질쳐 " + nm + "에 넣어 둔 돈의 ") + pct + "%가 사라졌다. (" + wonSigned(life, gain) + ")";
+			note = ("STOCK".equals(t) ? "증시가 폭락해 넣어 둔 돈의 " : "시세가 곤두박질쳐 " + nm + "에 넣어 둔 돈의 ") + pct + "%가 사라졌다. (" + wonSigned(life, gain) + ")";
 		} else if (r >= 0.25 && mktOk) {
 			note = iga(nm) + " 크게 뛰어 맡긴 돈이 " + pct + "% 불었다. (" + wonSigned(life, gain) + ")";
 		}
@@ -3022,38 +3022,38 @@ public class EngineService {
 			case "DO_TRIP":
 				life.setHappiness(life.getHappiness() + 4);
 				life.setRelation(life.getRelation() + 1);
-				text = "국내 여행을 다녀왔다.";
+				text = "가방 하나 들고 국내 여행을 다녀왔다.";
 				break;
 			case "DO_ABROAD":
 				life.setHappiness(life.getHappiness() + 7);
 				life.setKnowledge(life.getKnowledge() + 1);
-				text = "해외여행을 다녀왔다.";
+				text = "비행기를 타고 해외여행을 다녀왔다.";
 				break;
 			case "DO_PARENTS":
 				life.setRelation(life.getRelation() + 5);
 				life.setHappiness(life.getHappiness() + 2);
-				text = EngineStory.parentWord(life, "부모님께 용돈과 병원비를 드렸다."); // 한 분만 계시면 '어머니께'·'아버지께'
+				text = EngineStory.parentWord(life, "부모님께 용돈 봉투와 병원비를 챙겨 드렸다."); // 한 분만 계시면 '어머니께'·'아버지께'
 				break;
 			case "DO_PARTY":
 				life.setRelation(life.getRelation() + 3);
 				life.setHappiness(life.getHappiness() + 1);
-				text = "친구들에게 한턱냈다.";
+				text = "친구들을 불러 크게 한턱냈다.";
 				break;
 			case "DO_KIDS":
 				life.setRelation(life.getRelation() + 2);
-				text = "아이를 학원에 보냈다.";
+				text = "아이 손을 잡고 가서 학원에 등록했다.";
 				break;
 			case "DO_CHECKUP":
 				life.setHealth(life.getHealth() + 3);
-				text = "건강검진을 받았다.";
+				text = "하루 휴가를 내고 건강검진을 받았다.";
 				break;
 			case "DO_COURSE":
 				life.setKnowledge(life.getKnowledge() + 4);
-				text = "강좌에 등록해 배웠다.";
+				text = "강좌에 등록해 저녁마다 배우러 다녔다.";
 				break;
 			case "DO_REMODEL":
 				life.setHappiness(life.getHappiness() + 5);
-				text = "집을 고치고 꾸몄다.";
+				text = "벽지를 새로 바르고 낡은 곳을 손봐 집을 꾸몄다.";
 				break;
 			default:
 				return null;
@@ -3512,14 +3512,14 @@ public class EngineService {
 				// 첫해 낙방: 기록만 남기고 다음 해 다시 판정 (late)
 				// 중학교·고등학교는 '재수'가 없음 → 아래에서 바로 못 간 까닭 한 줄 (11/23 300번 점검: 중학교 '내년에 다시 도전'이 어색)
 				// 기록은 졸업 문장 뒤에 오도록 nextYear 의 졸업·입학 기록 다음에 저장 (EngState.schoolNote)
-				engState(life).schoolNote = SCHOOL_NAME.getOrDefault(levels[next], "학교") + "에 들어가지 못했다. 내년에 다시 도전하기로 했다.";
+				engState(life).schoolNote = SCHOOL_NAME.getOrDefault(levels[next], "학교") + " 합격자 명단에 이름이 없었다. 한 해 더 준비해 다시 두드려 보기로 했다.";
 			} else if (choose) {
 				EngineChoice.Dec d = EngineChoice.byKey("SCHOOL_" + levels[next]);
 				markEngineDone(engState(life), d, age - 1);
 				String ft = d.failText;
 				// 형편이 넉넉한 집 아이에게 '형편이 어려워'는 맞지 않음 → 시험·자리 탓으로
 				if (ft != null && next <= 2 && life.getWealthClass() >= 3) {
-					ft = SCHOOL_NAME.getOrDefault(levels[next], "학교") + " 입학 시험에서 떨어져 진학하지 못했다.";
+					ft = SCHOOL_NAME.getOrDefault(levels[next], "학교") + " 입학시험 합격자 명단에 이름이 없었다. 진학은 거기서 멈췄다.";
 				}
 				if (ft != null) {
 					saveEventLog(life, age - 1, null, null, ft);
@@ -3534,14 +3534,14 @@ public class EngineService {
 		String g = groupOf(life.getCurrentCountry(), stat);
 		boolean rural = !"Y".equals(life.getIsUrban());
 		if (life.getWealthClass() >= 4) {
-			return rural ? "또래들이 학교에 들어갈 때, 다닐 만한 학교가 너무 멀어 집에서 지냈다."
-					: "또래들이 학교에 들어갈 때, 그해 동네 학교에는 자리가 모자라 들어가지 못했다.";
+			return rural ? "학교에 갈 나이가 됐지만, 가까운 곳에 다닐 만한 학교가 없어 집에서 글자를 깨쳤다."
+					: "학교에 갈 나이가 됐지만, 동네 학교 교실이 꽉 차 자리를 얻지 못했다.";
 		}
 		if ("F".equals(life.getGender()) && rural && (g.equals("sa") || g.equals("mena"))) {
-			return "또래들이 학교에 들어갈 때, 집안 어른들은 딸이 멀리 학교에 다니는 것을 반대했다.";
+			return "학교에 갈 나이가 됐지만, 딸을 먼 길에 보낼 수 없다는 어른들의 말에 집에 남았다.";
 		}
-		return rural ? "또래들이 학교에 들어갈 때, 학교는 멀고 집안 일손은 모자라 학교에 가지 못했다."
-				: "또래들이 학교에 들어갈 때, 학비를 마련하지 못해 학교에 가지 못했다.";
+		return rural ? "학교에 갈 나이가 됐지만, 먼 학교 대신 집안 일손을 보태야 했다."
+				: "학교에 갈 나이가 됐지만, 학비를 마련할 길이 없어 책가방을 메지 못했다.";
 	}
 
 	// 이 단계 진학을 이미 정했는지 (골랐거나 못 붙었거나: 인생 기록 문장으로 확인)
@@ -3770,7 +3770,7 @@ public class EngineService {
 					life.setJobYears(0);
 					addExperience(life, job.getJobId()); // 직업 경험 (C05)
 					// 인생 기록 (EVENT_ID는 비워 둠: LIFE_EVENT_LOG.EVENT_ID는 빈 값 허용)
-					saveEventLog(life, age, null, null, "저축만으로는 생활비가 모자라 " + job.getJobName() + " 일을 다시 시작했다.");
+					saveEventLog(life, age, null, null, "모아 둔 돈이 바닥을 보여 " + job.getJobName() + " 일을 다시 시작했다.");
 				}
 			}
 			return;
@@ -3805,8 +3805,8 @@ public class EngineService {
 			life.setJobStatus("UNEMPLOYED");
 			life.setJobYears(0);
 			life.setHappiness(life.getHappiness() - 6);
-			String text = (y <= 1 ? "손님이 생각만큼 오지 않아 문을 연 지 얼마 안 된 가게를 접었다."
-					: "몇 해를 버텼지만 결국 가게를 접었다.") + " 남은 물건을 헐값에 정리했다. (−" + won(life, loss) + ")";
+			String text = (y <= 1 ? "손님이 좀처럼 들지 않아, 차린 지 얼마 안 된 가게의 간판을 내렸다."
+					: "몇 해를 버텼지만 끝내 가게 간판을 내렸다.") + " 남은 물건은 헐값에 넘겼다. (−" + won(life, loss) + ")";
 			saveEventLog(life, lived, null, null, text);
 			addYearNote(life, text);
 			return;
@@ -3814,7 +3814,7 @@ public class EngineService {
 		if (y <= 5 && random.nextDouble() < 0.05 && life.getIncomeRate() != null) {
 			life.setIncomeRate(life.getIncomeRate() * 1.6);
 			life.setHappiness(life.getHappiness() + 8);
-			String text = "단골이 늘면서 가게가 크게 자리를 잡았다! 일손을 더 두게 되었다.";
+			String text = "입소문이 퍼지면서 가게가 크게 자리를 잡았다! 일손을 더 들였다.";
 			saveEventLog(life, lived, null, null, text);
 			addYearNote(life, text);
 		}
@@ -3856,7 +3856,7 @@ public class EngineService {
 			}
 		}
 		boolean poorOut = age < 18 && !"ENROLLED".equals(life.getSchoolStatus()) && life.getWealthClass() <= 2;
-		String text = "첫 스마트폰이 생겼다. 손에서 놓을 줄을 몰랐다.";
+		String text = "첫 스마트폰을 손에 넣었다. 밥상 앞에서도 화면에서 눈을 떼지 못했다.";
 		if (age < 18 && !poorOut) {
 			if (age < 13 && random.nextDouble() >= 0.35) {
 				return; // 10~12세는 집마다 다름
@@ -3872,7 +3872,7 @@ public class EngineService {
 			}
 			if (tight) {
 				price = Math.round(price * 0.4);
-				text = "새것 대신 쓰던 스마트폰을 싸게 구해 처음 손에 넣었다.";
+				text = "중고 스마트폰을 싼값에 구했다. 액정에 금이 가 있었지만 상관없었다.";
 			}
 			life.setAssets(life.getAssets() - price);
 			book(life, "스마트폰 구입", -price);
@@ -3996,7 +3996,7 @@ public class EngineService {
 		}
 		if ("ex".equals(s.svcKind)) {
 			setSvcTok(life, "SVC-EX");
-			String t = "신체검사 결과 병역이 면제되었다.";
+			String t = "신체검사장에서 병역 면제 판정을 받았다.";
 			saveEventLog(life, lived, null, null, t);
 			addYearNote(life, t);
 			return -1;
@@ -4018,7 +4018,7 @@ public class EngineService {
 		int y = life.getBirthYear() + age;
 		if ("SVC_DELAY".equals(act)) {
 			s.svcDelayAt = age; // 그해엔 다시 묻지 않고, 다음 해 끝에 다시 통지서
-			return "SVC_SUP".equals(s.svcKind) || "sup".equals(s.svcKind) ? "소집을 1년 미뤘다." : "입대를 1년 미뤘다.";
+			return "SVC_SUP".equals(s.svcKind) || "sup".equals(s.svcKind) ? "소집 날짜를 한 해 뒤로 미뤘다." : "입대 날짜를 한 해 뒤로 미뤘다.";
 		}
 		String kind;
 		int months;
@@ -4026,7 +4026,7 @@ public class EngineService {
 		if ("SVC_SUP".equals(act)) {
 			kind = "S";
 			months = krSupMonths(y);
-			text = "보충역으로 소집되어 집에서 출퇴근하며 복무를 시작했다. " + krSupName(y) + "으로 약 " + months + "개월 복무한다.";
+			text = "보충역 소집에 응했다. 집에서 출퇴근하며 복무하는 생활이 시작됐다. " + krSupName(y) + "으로 약 " + months + "개월 복무한다.";
 		} else {
 			kind = "A";
 			months = krArmyMonths(y);
@@ -4049,11 +4049,11 @@ public class EngineService {
 				}
 			}
 			String branch = "N".equals(kind) ? "해군" : "F".equals(kind) ? "공군" : "육군";
-			text = (fail != null ? fail + "에 지원했지만 떨어져 육군으로 입대했다." : branch + "으로 입대했다.") + " 약 " + months + "개월 복무한다.";
+			text = (fail != null ? fail + "에 지원했다가 떨어져 결국 육군 훈련소 정문을 지났다." : branch + "으로 입대해 머리를 짧게 깎았다.") + " 약 " + months + "개월 복무한다.";
 			if ("EMPLOYED".equals(life.getJobStatus())) {
 				life.setJobStatus("UNEMPLOYED");
 				life.setJobYears(0);
-				text = text + " 다니던 일은 접었다.";
+				text = text + " 다니던 일터에는 사직서를 냈다.";
 			}
 		}
 		int end = life.getCurrentAge() + (int) Math.ceil(months / 12.0);
@@ -4070,7 +4070,7 @@ public class EngineService {
 		String t = svcTok(life);
 		if (t == null && "PRK".equals(life.getCurrentCountry()) && age == 17) {
 			setSvcTok(life, "SVC-ON-" + (age + 10) + "-A-120");
-			String n = "군에 입대했다. 10년 가까이 복무하게 된다.";
+			String n = "군복을 입었다. 10년 가까운 복무가 시작됐다.";
 			saveEventLog(life, age, null, null, n);
 			addYearNote(life, n);
 			return;
@@ -4084,7 +4084,7 @@ public class EngineService {
 		if (age >= end) {
 			setSvcTok(life, "SVC-DONE");
 			life.setHappiness(life.getHappiness() + 3);
-			String n = sup ? "소집 해제되었다. 약 " + p[4] + "개월의 복무를 마쳤다." : "약 " + p[4] + "개월 군 생활을 끝내고 집으로 돌아왔다.";
+			String n = sup ? "소집 해제 통지를 받았다. 약 " + p[4] + "개월의 복무를 마쳤다." : "약 " + p[4] + "개월의 군 생활을 마치고 전역해 집으로 돌아왔다.";
 			saveEventLog(life, age, null, null, n);
 			addYearNote(life, n);
 			return;
@@ -4364,9 +4364,9 @@ public class EngineService {
 		life.setHappiness(life.getHappiness() + (big ? 5 : 3));
 		life.setRelation(life.getRelation() + (big ? 2 : 1));
 		if ("f".equals(kind)) {
-			return "어항을 들였다. 물고기 이름은 " + ro(name) + " 지었다.";
+			return "거실에 어항을 들였다. 물고기 이름은 " + ro(name) + " 지었다.";
 		}
-		return PET_WORD.getOrDefault(kind, "반려동물") + " " + iga(name) + " 가족이 되었다.";
+		return PET_WORD.getOrDefault(kind, "반려동물") + " " + iga(name) + " 새 가족이 되었다.";
 	}
 
 	// [이름, 종류(d·c), 들인 나이, 수명] 또는 null
@@ -4398,7 +4398,7 @@ public class EngineService {
 			life.setOwns(String.join(",", owns));
 			life.setHappiness(life.getHappiness() - 7);
 			life.setRelation(life.getRelation() - 1);
-			String t = iga(p[0]) + " " + years + "살에 세상을 떠났다. 곁을 지킨 " + kindWord + "의 빈자리가 오래 남았다.";
+			String t = iga(p[0]) + " " + years + "살에 세상을 떠났다. 한동안 " + kindWord + " 이야기만 나와도 목이 메었다.";
 			saveEventLog(life, age, null, null, t);
 			addYearNote(life, t);
 			return;
@@ -4919,7 +4919,7 @@ public class EngineService {
 		s.done.put("PAR_SEED", life.getCurrentAge());
 		double a = incomeAt(life.getCurrentCountry(), stat, q / 5.0 - 0.1) * 0.15 * (q - 1);
 		life.setAssets(life.getAssets() + Math.round(a));
-		return "일을 시작하자 부모님이 살림 밑천으로 " + won(life, a) + "을 보태 주셨다.";
+		return "새 일터에 나가게 되자 부모님이 봉투에 " + won(life, a) + "을 담아 보태 주셨다.";
 	}
 
 	// ②③④ 해마다 (moneyStep 다음)
@@ -4943,7 +4943,7 @@ public class EngineService {
 			life.setAssets(life.getAssets() + Math.round(pay));
 			book(life, "부모님이 대신 갚은 빚", pay);
 			s.done.put("PAR_DEBT", age);
-			parentNote(life, "부모님이 학창 시절의 빚 " + won(life, pay) + "을 갚아 주셨다.");
+			parentNote(life, "졸업하고도 남은 학창 시절 빚 " + won(life, pay) + "을 부모님이 말없이 갚아 주셨다.");
 		}
 		// ③ 일자리를 찾는 동안 생활비
 		if (!student && !married && age < 35 && age >= 18 && q >= 4 && "UNEMPLOYED".equals(life.getJobStatus())) {
@@ -4952,7 +4952,7 @@ public class EngineService {
 			book(life, "부모님이 부쳐 준 생활비", a);
 			if (!s.done.containsKey("PAR_LIVE")) {
 				s.done.put("PAR_LIVE", age);
-				parentNote(life, "일자리를 찾는 동안 부모님이 생활비를 보내 주셨다.");
+				parentNote(life, "일자리를 구하러 다니는 동안 부모님이 다달이 생활비를 부쳐 주셨다.");
 			}
 		}
 		// ④ 아주 부유한 집
@@ -4962,7 +4962,7 @@ public class EngineService {
 			book(life, "부모님이 마련해 준 첫 살림 자금", a);
 			if (!s.done.containsKey("PAR_RICH")) {
 				s.done.put("PAR_RICH", age);
-				parentNote(life, "부모님이 스물다섯이 될 때까지 해마다 " + won(life, a) + "씩 부쳐 주시겠다고 했다.");
+				parentNote(life, "스물다섯이 될 때까지 해마다 " + won(life, a) + "씩 보내 주시겠다는 부모님의 약속을 받았다.");
 			}
 		}
 		if (rich > 0 && age >= 28 && age <= 45 && !s.done.containsKey("PAR_GIFT") && random.nextDouble() < 0.12) {
@@ -4972,7 +4972,7 @@ public class EngineService {
 			life.setAssets(life.getAssets() + Math.round(gift - tax));
 			book(life, "부모님이 일찍 넘겨주신 재산", gift - tax);
 			s.done.put("PAR_GIFT", age);
-			parentNote(life, "부모님이 살아 계실 때 재산을 조금 떼어 주셨다. (+" + won(life, gift - tax) + ")"
+			parentNote(life, "부모님이 재산 일부를 미리 떼어 넘겨주셨다. (+" + won(life, gift - tax) + ")"
 					+ (tax > 0 ? " 증여세로 " + won(life, tax) + "을 냈다." : ""));
 		}
 	}
@@ -5001,7 +5001,7 @@ public class EngineService {
 		double med = medIncome(life.getCurrentCountry(), stat);
 		int q = (int) clamp(life.getWealthClass(), 1, 5);
 		if (q < 3) {
-			engState(life).estateNote = "부모님이 남긴 재산은 거의 없었다."; // 별세 문장 뒤에 붙음
+			engState(life).estateNote = "부모님이 남긴 재산은 장례를 치르고 나니 거의 남지 않았다."; // 별세 문장 뒤에 붙음
 			return;
 		}
 		boolean urban = "Y".equals(life.getIsUrban());
@@ -5153,16 +5153,16 @@ public class EngineService {
 		boolean rural = !"Y".equals(life.getIsUrban());
 		switch (originOf(life)) {
 		case 1:
-			return jobs + (rural ? "끼니를 걱정하는 가난한 집이었다. 아이도 걸음마를 떼면 일손을 보태야 했다."
-					: "단칸방에 온 식구가 모여 사는 가난한 집이었다. 부모님은 새벽부터 밤까지 일했다.");
+			return jobs + (rural ? "솥에 안칠 쌀을 날마다 셈해야 하는 가난한 집이었다. 아이도 걸음마를 떼면 밭으로 따라나섰다."
+					: "방 한 칸에 온 식구가 모여 몸을 붙이고 사는 가난한 집이었다. 부모님은 해 뜨기 전에 나가 별을 보고 들어왔다.");
 		case 2:
-			return jobs + "넉넉하지 않은 집이었다. 부모님은 아껴 쓰고 또 아껴 썼다.";
+			return jobs + "빠듯하게 살림을 꾸리는 집이었다. 부모님은 지갑을 열기 전에 늘 한 번 더 생각했다.";
 		case 4:
-			return jobs + "살림이 넉넉한 집이었다. 집에는 책과 장난감이 여럿 있었다.";
+			return jobs + "살림에 여유가 있는 집이었다. 책장에는 그림책이 빼곡했다.";
 		case 5:
-			return jobs + "손꼽히게 부유한 집이었다. 아이에게 필요한 것은 무엇이든 마련되었다.";
+			return jobs + "동네에서 손꼽히는 부잣집이었다. 아이가 바라는 것은 말하기도 전에 준비되어 있었다.";
 		default:
-			return jobs + "그 나라에서 흔한, 살림이 그럭저럭 꾸려지는 집이었다.";
+			return jobs + "그 나라 어디서나 볼 수 있는, 버는 만큼 쓰며 사는 보통의 집이었다.";
 		}
 	}
 
@@ -5202,18 +5202,18 @@ public class EngineService {
 		boolean kid = age < 20;
 		if (nw < wc) {
 			if (crisis) {
-				text = "경제 위기로 부모님 일이 크게 흔들렸다. 집안 형편이 어려워졌다.";
+				text = "나라 경제가 휘청이자 부모님 벌이도 반 토막이 났다. 집안 형편이 어려워졌다.";
 			} else if (wc >= 4) {
-				text = kid ? "부모님 사업이 기울어 큰 집을 팔고 작은 집으로 이사했다." : "부모님 사업이 기울어 고향 집 살림이 어려워졌다.";
+				text = kid ? "부모님 사업이 기울어 정든 집을 내놓고 좁은 집으로 짐을 옮겼다." : "부모님 사업이 기울어 고향에서 오는 전화마다 한숨이 섞였다.";
 			} else {
-				text = kid ? "부모님이 하시던 일이 잘 안 풀려 집안 살림이 빠듯해졌다." : "부모님 가게가 문을 닫아 고향 집 살림이 빠듯해졌다.";
+				text = kid ? "부모님 일감이 하나둘 끊기면서 살림이 빠듯해졌다." : "고향의 부모님 가게가 손님이 끊겨 문을 닫았다. 살림이 빠듯해졌다는 소식이 들려왔다.";
 			}
 			life.setHappiness(life.getHappiness() - (kid ? 4 : 2));
 		} else {
 			if (wc <= 2) {
-				text = kid ? "부모님이 차린 가게가 자리를 잡아 살림이 한결 펴졌다." : "부모님 장사가 잘되어 고향 집 살림이 펴졌다.";
+				text = kid ? "부모님이 차린 가게에 단골이 붙으면서 살림이 한결 펴졌다." : "고향의 부모님 장사에 손님이 늘어 살림이 펴졌다는 소식이 왔다.";
 			} else {
-				text = kid ? "부모님 사업이 잘되어 집안 형편이 넉넉해졌다." : "부모님 사업이 크게 잘되어 집안 형편이 넉넉해졌다.";
+				text = kid ? "부모님 사업이 날로 커지면서 집안 형편이 넉넉해졌다." : "부모님 사업이 크게 번창해 고향 집 형편이 넉넉해졌다.";
 			}
 			life.setHappiness(life.getHappiness() + (kid ? 3 : 1));
 		}
@@ -5284,7 +5284,7 @@ public class EngineService {
 				&& random.nextDouble() < h.getEduStopAdd() * k) {
 			life.setSchoolStatus("DROPPED");
 			life.setDropReason(why + " 탓에 학업 중단");
-			saveEventLog(life, age, null, null, why + " 탓에 학교를 떠났다.");
+			saveEventLog(life, age, null, null, why + " 탓에 다니던 학교를 떠나야 했다.");
 		}
 	}
 
@@ -5309,7 +5309,7 @@ public class EngineService {
 			m = ("M".equals(life.getGender()) && age >= 18 && age <= 45 ? 1.6 : 1) * (wc >= 4 ? 0.8 : 1);
 			if (soldier(life)) {
 				m = m * 2; // 직업군인·장교는 전선에 나감
-				saveEventLog(life, age, null, null, "군인으로서 전선에 배치되었다.");
+				saveEventLog(life, age, null, null, "군복을 입고 전선으로 보내졌다.");
 			}
 		} else if ("DISASTER".equals(type)) {
 			m = wc <= 2 ? 1.3 : wc >= 4 ? 0.7 : 1;
@@ -5320,7 +5320,7 @@ public class EngineService {
 		if (covid && "ENROLLED".equals(life.getSchoolStatus())) {
 			life.setKnowledge(life.getKnowledge() - 2);
 			life.setRelation(life.getRelation() - 2);
-			saveEventLog(life, age, null, null, "학교 수업이 온라인으로 바뀌어 친구들을 화면으로만 만났다.");
+			saveEventLog(life, age, null, null, "교실 대신 화면 속 수업이 이어졌다. 친구들 얼굴은 작은 네모 칸 안에서만 봤다.");
 		}
 		if ("ECON".equals(type) && "EMPLOYED".equals(life.getJobStatus())) {
 			boolean shop = life.getJobId() != null && life.getJobId().contains("BIZ");
@@ -5328,8 +5328,8 @@ public class EngineService {
 			if (p > 0 && random.nextDouble() < p) {
 				life.setJobStatus("UNEMPLOYED");
 				life.setJobYears(0);
-				saveEventLog(life, age, null, null, shop ? "손님이 끊겨 결국 가게 문을 닫았다."
-						: "회사가 구조조정을 하며 명예퇴직을 권했다. 오래 다닌 직장을 떠났다.");
+				saveEventLog(life, age, null, null, shop ? "발길이 끊긴 거리에서 버티다 결국 가게 문을 닫았다."
+						: "구조조정 바람 속에 명예퇴직 서류를 받아 들었다. 오래 다닌 직장에 마지막 인사를 했다.");
 			}
 		}
 	}
@@ -5588,7 +5588,7 @@ public class EngineService {
 			if (cost.getLoan() > 0) {
 				note = note + " (대출 " + won(life, cost.getLoan()) + " · 이자 약 " + won(life, cost.getInterest()) + ")";
 			}
-			r.setLogText(note + ". 잘될지는 몇 해 지나 봐야 안다.");
+			r.setLogText(note + ". 첫 손님을 기다리며 가게 앞을 몇 번이나 쓸었다.");
 			cost = null; // 아래 일반 비용 처리는 건너뜀 (돈은 moneyChange 로)
 		}
 		if (cost != null) {
@@ -5683,7 +5683,7 @@ public class EngineService {
 		}
 		List<EventResultDTO> before = life.getEvents() == null ? new ArrayList<>() : new ArrayList<>(life.getEvents());
 		List<MoneyLineDTO> flow = life.getMoneyFlow() == null ? new ArrayList<>() : new ArrayList<>(life.getMoneyFlow());
-		String note = lived < 7 ? "아직 어린아이라, 떠날지 남을지는 가족이 정했다." : "떠날지 남을지는 가족이 정했다. 나는 따라갈 수밖에 없었다.";
+		String note = lived < 7 ? "아직 어려서, 떠날지 남을지는 어른들이 정했다." : "떠날지 남을지는 가족이 정했다. 나는 짐 가방을 들고 뒤를 따랐다.";
 		saveEventLog(life, lived, null, null, note);
 		EventChoiceDTO pick = random.nextDouble() < 0.5 ? go : stay;
 		if (chooseEvent(life, pick.getChoiceId(), null) == null) {
@@ -6227,7 +6227,7 @@ public class EngineService {
 		String note = null;
 		if ("EMPLOYED".equals(life.getJobStatus()) && life.getJobId() != null
 				&& (life.getJobId().contains("BIZ") || "JOB_OWNER".equals(life.getJobId()))) {
-			note = "안에서는 가게를 이어 갈 수 없어 문을 닫았다.";
+			note = "갇혀 있는 동안 가게를 돌볼 수 없어 간판을 내렸다.";
 		}
 		if ("ENROLLED".equals(life.getSchoolStatus())) {
 			life.setSchoolStatus("DROPPED");
@@ -6270,18 +6270,18 @@ public class EngineService {
 	// 교도소 안에서의 한 해 (면회가 오는 해 · 오지 않는 해)
 	private String prisonLine(LifeDTO life) {
 		List<String> c = new ArrayList<>();
-		c.add("교도소에서 또 한 해를 보냈다. 같은 시간에 일어나고 같은 시간에 잠들었다.");
-		c.add("작업장에서 하루 종일 일했다. 손에 남는 돈은 얼마 되지 않았다.");
-		c.add("안에서 다시 공부를 시작했다. 나가면 무엇을 할지 자주 생각했다.");
+		c.add("교도소 담장 안에서 또 한 해가 갔다. 기상 종소리와 소등 시간 사이로 하루가 흘렀다.");
+		c.add("작업장에서 종일 봉투를 접고 부품을 맞췄다. 손에 쥐는 품삯은 몇 푼 되지 않았다.");
+		c.add("안에서 책을 다시 붙잡았다. 나가서 무엇을 할지 공책에 적어 보곤 했다.");
 		boolean married = "Y".equals(life.getMarriedYn());
 		boolean family = married || !"N".equals(life.getParentAlive()) || life.getChildCount() > 0;
 		if (married) {
-			c.add("면회실에서 배우자를 만났다. 홀로 집안을 꾸리느라 수척해진 얼굴이었다.");
+			c.add("유리창 너머로 배우자를 마주했다. 혼자 집안을 떠맡느라 얼굴이 많이 야위어 있었다.");
 		}
 		if (family) {
-			c.add("가족이 면회를 왔다. 짧은 시간이 금방 지나갔다.");
+			c.add("가족이 면회를 왔다. 할 말을 다 하기도 전에 시간이 끝났다.");
 		} else {
-			c.add("면회 오는 사람 없이 한 해가 지나갔다.");
+			c.add("한 해 내내 면회실에서 내 이름이 불리지 않았다.");
 		}
 		return c.get(random.nextInt(c.size()));
 	}
@@ -6768,35 +6768,37 @@ public class EngineService {
 					}
 				}
 				// 습관 · 은퇴 미루기
-				if (t.contains("담배를 피우기 시작했다")) {
+				if (t.contains("담배를 피우기 시작했다") || t.contains("주머니에 늘 담뱃갑이")) { // 12/16 새 문장도
 					s.smoker = true;
 				}
-				if (t.contains("담배를 끊었다")) {
+				if (t.contains("담배를 끊었다") || t.startsWith("마지막 담배를 비벼 끈 뒤로")) {
 					s.smoker = false;
 				}
-				if (t.startsWith("금연에 성공했다") || t.startsWith("금연에 실패했다")) {
+				if (t.startsWith("금연에 성공했다") || t.startsWith("금연에 실패했다")
+						|| t.startsWith("마지막 담배를 비벼 끈 뒤로") || t.startsWith("석 달을 버티다 다시 담배를")) {
 					markEngineDone(s, EngineChoice.byKey("QUITSMOKE"), g.getAge());
 				}
-				if (t.contains("사립학교에 보냈다")) {
+				if (t.contains("사립학교에 보냈다") || t.contains("사립학교에 입학시켰다")) {
 					s.kidPriv = true;
 				}
-				if (t.contains("잔을 비워야 겨우 눈이 감기는")) {
+				if (t.contains("잔을 비워야 겨우 눈이 감기는") || t.contains("취하지 않으면 잠들 수 없는")) {
 					s.alc = true;
 				}
-				if (t.contains("술을 끊었다")) {
+				if (t.contains("술을 끊었다") || t.contains("끝내 술병을 치웠다")) {
 					s.alc = false;
 				}
-				if (t.contains("계속하게 되었다") || t.contains("또다시 손을 댔다")) {
+				if (t.contains("계속하게 되었다") || t.contains("또다시 손을 댔다")
+						|| t.contains("판을 끊을 수 없게 됐다") || t.contains("발을 빼기가 점점 어려워졌다")) {
 					s.gamb = true;
 				}
-				if (t.contains("도박을 끊었다")) {
+				if (t.contains("도박을 끊었다") || t.contains("판과 연을 끊었다")) {
 					s.gamb = false;
 				}
 				if (t.startsWith("매주 복권을 사기 시작했다") || t.startsWith("주말마다 복권을 몇 장씩")) {
 					s.lotto = true;
 					s.lottoAt = g.getAge();
 				}
-				if (t.contains("복권은 그만 사기로")) {
+				if (t.contains("복권은 그만 사기로") || t.startsWith("몇 해째 꽝만 나오자")) {
 					s.lotto = false;
 				}
 				if (t.startsWith("일을 줄여 시간제로 몇 해 더") || t.startsWith("몇 해 더 일하기로 했다") || t.startsWith("은퇴하지 않고 몇 해 더")
@@ -6817,19 +6819,19 @@ public class EngineService {
 					s.done.put("HP", g.getAge());
 				}
 				// 부모님 도움 (한 번만 받는 것들)
-				if (t.startsWith("일을 시작하자 부모님이 살림 밑천")) {
+				if (t.startsWith("일을 시작하자 부모님이 살림 밑천") || t.startsWith("새 일터에 나가게 되자 ")) { // 12/16 새 문장도
 					s.done.put("PAR_SEED", g.getAge());
 				}
-				if (t.startsWith("부모님이 학창 시절의 빚")) {
+				if (t.startsWith("부모님이 학창 시절의 빚") || t.startsWith("졸업하고도 남은 학창 시절 빚")) {
 					s.done.put("PAR_DEBT", g.getAge());
 				}
-				if (t.startsWith("일자리를 찾는 동안 부모님이")) {
+				if (t.startsWith("일자리를 찾는 동안 부모님이") || t.startsWith("일자리를 구하러 다니는 동안 ")) {
 					s.done.put("PAR_LIVE", g.getAge());
 				}
-				if (t.startsWith("부모님이 스물다섯")) {
+				if (t.startsWith("부모님이 스물다섯") || t.startsWith("스물다섯이 될 때까지 해마다")) {
 					s.done.put("PAR_RICH", g.getAge());
 				}
-				if (t.startsWith("부모님이 살아 계실 때 재산을")) {
+				if (t.startsWith("부모님이 살아 계실 때 재산을") || t.contains("재산 일부를 미리 떼어 넘겨주셨다")) {
 					s.done.put("PAR_GIFT", g.getAge());
 				}
 				if ((t.contains("부모님의 도움") || t.contains("부모님이 거들어")) && t.contains("내 집을 마련")) {
@@ -7317,7 +7319,7 @@ public class EngineService {
 		if (s.ptBack != null && age >= s.ptBack) {
 			if ("EMPLOYED".equals(life.getJobStatus()) && s.ptJob != null && s.ptJob.equals(life.getJobId()) && life.getIncomeRate() != null) {
 				life.setIncomeRate(life.getIncomeRate() / 0.6);
-				parentNote(life, "아이가 자라 다시 하루 종일 일하기 시작했다.");
+				parentNote(life, "아이가 제법 자라서 다시 온종일 일터에 나가기 시작했다.");
 			}
 			s.ptBack = null;
 		}
@@ -7356,33 +7358,33 @@ public class EngineService {
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 12);
-				parentNote(life, "복권 1등에 당첨되었다! 세금을 떼고 " + won(life, a) + "이 들어왔다. 믿기지 않아 당첨 번호를 몇 번이나 다시 확인했다.");
+				parentNote(life, "복권 1등에 당첨되었다! 세금을 떼고도 " + won(life, a) + "이 통장에 찍혔다. 손이 떨려 숫자를 몇 번이고 다시 세어 보았다.");
 			} else if (r < n + 260.0 * 6 / 8145060) {
 				double a = gdpL * 1.2;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 6);
-				parentNote(life, "복권이 2등으로 맞았다. " + won(life, a) + ", 반가운 돈이었지만 살림이 달라질 정도는 아니었다.");
+				parentNote(life, "복권 2등이 나왔다. " + won(life, a) + ". 반가운 돈이었지만 사는 형편이 바뀔 만큼은 아니었다.");
 			} else if (r < n + 260.0 * 6 / 8145060 + 260.0 / 35724) {
 				double a = gdpL * 0.033;
 				life.setAssets(life.getAssets() + Math.round(a));
 				book(life, "복권 당첨금", a);
 				life.setHappiness(life.getHappiness() + 3);
-				parentNote(life, "복권이 3등으로 맞았다. " + won(life, a) + "으로 식구들과 외식을 했다.");
+				parentNote(life, "복권 3등이 나왔다. " + won(life, a) + "으로 식구들과 고기를 구워 먹었다.");
 			} else if (s.lottoAt != null && age - s.lottoAt >= 5 && random.nextDouble() < 0.04) {
 				s.lotto = false;
-				parentNote(life, "몇 해 동안 한 번도 맞지 않아 복권은 그만 사기로 했다.");
+				parentNote(life, "몇 해째 꽝만 나오자 복권은 더 사지 않기로 했다.");
 			}
 		}
 		if (s.lendAt != null && age - s.lendAt >= 2) {
 			if (s.lendOk) {
 				life.setAssets(life.getAssets() + Math.round(s.lendAmt));
 				book(life, "돌려받은 돈", s.lendAmt);
-				parentNote(life, "친구가 빌려 간 돈 " + won(life, s.lendAmt) + "을 갚았다. 고맙다며 밥을 샀다.");
+				parentNote(life, "친구가 빌려 간 돈 " + won(life, s.lendAmt) + "을 돌려주러 왔다. 고마웠다며 저녁까지 샀다.");
 				s.lendAt = null;
 			} else if (age - s.lendAt >= 4) {
 				life.setRelation(life.getRelation() - 2);
-				parentNote(life, "친구에게 건넨 돈은 결국 돌아오지 않았다.");
+				parentNote(life, "빌려준 돈 이야기를 꺼낼 때마다 친구는 말을 돌렸다. 그 돈은 끝내 돌아오지 않았다.");
 				s.lendAt = null;
 			}
 		}
@@ -7391,9 +7393,9 @@ public class EngineService {
 				life.setAssets(life.getAssets() - Math.round(s.csAmt));
 				book(life, "대신 갚은 보증 빚", -s.csAmt);
 				life.setHappiness(life.getHappiness() - 6);
-				parentNote(life, "보증을 서 준 대출을 그 사람이 갚지 못해, " + won(life, s.csAmt) + "을 대신 갚았다.");
+				parentNote(life, "보증을 선 사람이 빚을 갚지 못해 독촉장이 내게 날아왔다. " + won(life, s.csAmt) + "을 대신 갚았다.");
 			} else {
-				parentNote(life, "보증을 서 준 대출이 무사히 끝났다. 마음의 짐을 하나 내려놓았다.");
+				parentNote(life, "보증 선 대출이 탈 없이 다 갚아졌다. 그제야 어깨가 가벼워졌다.");
 			}
 			s.csEnd = null;
 		}
@@ -7839,7 +7841,7 @@ public class EngineService {
 				text = text + " " + petAdopt(life, "d", age, petName);
 			} else {
 				life.setHappiness(life.getHappiness() - 2);
-				text = text + " 부모님은 아직은 안 된다고 하셨다.";
+				text = text + " 부모님은 고개를 저으셨다. 조금 더 크면 생각해 보자고 하셨다.";
 			}
 		} else if ("PET_DOG".equals(o.act) || "PET_CAT".equals(o.act)) {
 			text = petAdopt(life, "PET_DOG".equals(o.act) ? "d" : "c", age, petName);
@@ -7892,11 +7894,11 @@ public class EngineService {
 					int span = Math.max(Integer.parseInt(pp[3]), age - at + 1 + random.nextInt(3));
 					owns.add("PET-" + pp[1] + "-" + pp[0] + "-" + at + "-" + span);
 					life.setHappiness(life.getHappiness() + 2);
-					text = text + " 치료를 받은 " + iga(pp[0]) + " 다시 기운을 차렸다. (−" + won(life, s.petVet) + ")";
+					text = text + " 며칠 입원 치료를 받은 " + iga(pp[0]) + " 다시 기운을 차렸다. (−" + won(life, s.petVet) + ")";
 				} else {
 					life.setHappiness(life.getHappiness() - ("PET_TREAT".equals(o.act) ? 7 : 6));
-					text = "PET_TREAT".equals(o.act) ? text + " 치료를 받았지만 " + iga(pp[0]) + " 끝내 떠났다. (−" + won(life, s.petVet) + ")"
-							: text + " " + pp[0] + "의 빈자리가 오래 남았다.";
+					text = "PET_TREAT".equals(o.act) ? text + " 애를 썼지만 " + iga(pp[0]) + " 끝내 떠났다. (−" + won(life, s.petVet) + ")"
+							: text + " " + pp[0] + " 이야기만 나와도 목이 메었다.";
 				}
 				life.setOwns(String.join(",", owns));
 			}
@@ -7914,10 +7916,10 @@ public class EngineService {
 				life.setSchoolStatus("ENROLLED");
 				life.setDropReason(null);
 				life.setHappiness(life.getHappiness() + 6);
-				text = text + " 부모님이 허락하셨다. 늦게나마 초등학교에 입학했다!";
+				text = text + " 끝내 부모님이 고개를 끄덕이셨다. 늦게나마 초등학교에 입학했다!";
 			} else {
 				life.setHappiness(life.getHappiness() - 5);
-				text = text + " 학비도 없고 집에 일손도 필요해 결국 학교 문턱을 넘지 못했다.";
+				text = text + " 하지만 학비를 댈 형편도, 일손을 뺄 여유도 없었다. 학교는 끝내 먼 곳으로 남았다.";
 			}
 		}
 		// ---- 대학 갈림길 ----
@@ -7932,7 +7934,7 @@ public class EngineService {
 		double am = medIncome(life.getCurrentCountry(), yearStat(life));
 		if ("RANKUP".equals(o.act) && life.getIncomeRate() != null) {
 			life.setIncomeRate(life.getIncomeRate() * 1.2);
-			text = text + " 벌이는 늘었지만 퇴근이 늦어졌다.";
+			text = text + " 월급봉투는 두꺼워졌지만 집에 가는 시간은 늦어졌다.";
 		} else if ("JOBCHANGE".equals(o.act)) {
 			JobDTO j = s.jcJobId == null ? null : findJob(s.jcJobId);
 			if (j != null) {
@@ -7950,7 +7952,7 @@ public class EngineService {
 			life.setIncomeRate(life.getIncomeRate() * up);
 			JobDTO cur = life.getJobId() == null ? null : findJob(life.getJobId());
 			// 11/26 최종 점검: '직장을 옮겼다. 하는 일은 ○○ 그대로다'가 이직을 안 한 것처럼 읽혀서, 옮긴 것·같은 일·오른 벌이를 함께
-			text = "더 좋은 조건을 내건 다른 곳으로 직장을 옮겼다."
+			text = "조건이 더 나은 곳으로 옮겨 새 명함을 받았다."
 					+ (cur != null ? " " + cur.getJobName() + " 일은 그대로 이어 가고," : "")
 					+ " 벌이는 " + Math.round((up - 1) * 100) + "%쯤 늘었다.";
 		} else if ("JOBCHANGE_STAY".equals(o.act) && life.getIncomeRate() != null) {
@@ -7975,7 +7977,7 @@ public class EngineService {
 				text = bought.getMessage();
 				logged = true; // buy 가 기록을 남김
 			} else {
-				text = "집을 알아봤지만 이번에는 사지 못했다.";
+				text = "집을 보러 몇 군데 다녔지만 이번엔 계약까지 가지 못했다.";
 			}
 		} else if ("CITY".equals(o.act)) {
 			life.setIsUrban("Y");
@@ -7994,9 +7996,9 @@ public class EngineService {
 		} else if ("SMOKE_TRY".equals(o.act)) {
 			if (random.nextDouble() < 0.6) {
 				s.smoker = true;
-				text = text + " 무리에 섞여 담배를 피우기 시작했다. 연기를 내뿜으면 긴장이 풀리는 듯했다.";
+				text = text + " 그 뒤로 주머니에 늘 담뱃갑이 들어 있게 됐다. 연기를 길게 내뱉으면 머리가 조금 가벼워지는 것 같았다.";
 			} else {
-				text = text + " 몇 대 피워 보고는 손을 뗐다.";
+				text = text + " 몇 대 피우다 맛이 없어 다시는 찾지 않았다.";
 			}
 		} else if ("QUIT_SMOKE".equals(o.act)) {
 			// 13%만 성공 (한 해 금연 시도 가운데 6개월 넘게 끊는 사람 약 13%, CDC 2015)
@@ -8004,32 +8006,32 @@ public class EngineService {
 				s.smoker = false;
 				life.setHealth(life.getHealth() + 4);
 				life.setHappiness(life.getHappiness() + 2);
-				text = "금연에 성공했다! 담배를 끊었다.";
+				text = "마지막 담배를 비벼 끈 뒤로 다시는 불을 붙이지 않았다. 금연 성공!";
 			} else {
 				life.setHappiness(life.getHappiness() - 3);
-				text = "금연에 실패했다.";
+				text = "석 달을 버티다 다시 담배를 물었다.";
 			}
 		} else if ("DRINK_GO".equals(o.act)) {
 			if (random.nextDouble() < 0.5) {
 				s.alc = true;
-				text = text + " 밤마다 술을 찾게 됐다. 잔을 비워야 겨우 눈이 감기는 밤이 늘었다.";
+				text = text + " 빈 술병이 부엌 구석에 하나둘 쌓여 갔다. 취하지 않으면 잠들 수 없는 밤이 이어졌다.";
 			} else {
-				text = text + " 한동안 술이 잦았지만 스스로 다잡았다.";
+				text = text + " 몇 달 그러다 스스로 술잔을 엎어 놓았다.";
 			}
 		} else if ("QUIT_DRINK".equals(o.act)) {
 			if (random.nextDouble() < 0.5) {
 				s.alc = false;
 				life.setHealth(life.getHealth() + 3);
-				text = text + " 몇 달을 버틴 끝에 술을 끊었다.";
+				text = text + " 몇 달 동안 모임에 나가며 끝내 술병을 치웠다.";
 			} else {
-				text = text + " 몇 달 뒤 다시 잔을 들었다.";
+				text = text + " 하지만 몇 달 못 가 다시 술병을 땄다.";
 			}
 		} else if ("LOTTO_WEEKLY".equals(o.act)) {
 			s.lotto = true;
 			s.lottoAt = age;
 		} else if ("LOTTO_ONCE".equals(o.act)) {
-			text = text + (random.nextDouble() < 0.05 ? " 끝자리 상금이 맞았다. 그 돈으로 다시 샀지만 이번엔 아무것도 맞지 않았다."
-					: " 이번에도 빗나갔다. 발표를 기다린 며칠이 그나마 재미였다.");
+			text = text + (random.nextDouble() < 0.05 ? " 끝자리 번호가 맞아 몇 푼을 받았다. 그 돈으로 다시 샀지만 이번엔 하나도 맞지 않았다."
+					: " 번호는 하나도 맞지 않았다. 추첨을 기다리던 며칠의 설렘이 값이라면 값이었다.");
 		} else if ("GAMBLE".equals(o.act)) {
 			boolean win = random.nextDouble() < 0.3;
 			double g = win ? am * 0.08 : -am * 0.06;
@@ -8037,17 +8039,17 @@ public class EngineService {
 			book(life, win ? "도박으로 딴 돈" : "도박으로 잃은 돈", g);
 			if (random.nextDouble() < (win ? 0.2 : 0.13)) {
 				s.gamb = true;
-				text = text + (win ? " 첫판에 돈을 벌었다. 그 짜릿함이 잊히지 않아 판을 계속하게 되었다." : " 잃은 만큼 메우려다 오히려 판에 또다시 손을 댔다.");
+				text = text + (win ? " 첫판에 돈을 땄다. 그 손맛이 잊히지 않아 판을 끊을 수 없게 됐다." : " 잃은 돈을 메우겠다며 다음 판에도 앉았다. 발을 빼기가 점점 어려워졌다.");
 			} else {
-				text = text + (win ? " 몇 푼 벌었을 때 미련 없이 일어섰다." : " 얼마 잃고는 바로 손을 털었다.");
+				text = text + (win ? " 몇 푼 땄을 때 미련 없이 자리를 털고 일어났다." : " 조금 잃고는 그 길로 판을 떠났다.");
 			}
 			text = text + " (" + wonSigned(life, g) + ")";
 		} else if ("QUIT_GAMBLE".equals(o.act)) {
 			if (random.nextDouble() < 0.6) {
 				s.gamb = false;
-				text = text + " 몇 달 동안 상담을 받으며 도박을 끊었다.";
+				text = text + " 몇 달 동안 상담을 다니며 판과 연을 끊었다.";
 			} else {
-				text = text + " 상담을 받았지만 다시 판에 앉았다.";
+				text = text + " 상담을 다녔지만 결국 다시 패를 쥐었다.";
 			}
 		}
 		// 유언장: OWNS 에 WILL-방식-나이 하나 (세상을 떠날 때 inheritText 가 읽음)
@@ -8084,7 +8086,7 @@ public class EngineService {
 					life.setJobStatus("UNEMPLOYED");
 					life.setJobYears(0);
 				}
-				text = "일을 그만두고 " + kj(nm, "을", "를") + " 돌보기로 했다. 아이와 보내는 하루가 길고도 짧았다.";
+				text = "일을 그만두고 " + kj(nm, "을", "를") + " 직접 키우기로 했다. 아이와 보내는 하루는 길면서도 짧았다.";
 				break;
 			case "BC_PT":
 				if (life.getIncomeRate() != null) {
@@ -8092,28 +8094,28 @@ public class EngineService {
 					s.ptBack = age + 3;
 					s.ptJob = life.getJobId();
 				}
-				text = "근무 시간을 줄이고 " + kj(nm, "을", "를") + " 돌보기로 했다.";
+				text = "출근을 반나절로 줄이고 " + kj(nm, "을", "를") + " 곁에서 키우기로 했다.";
 				break;
 			case "BC_PARTNER":
 				s.spOffUntil = age + 3;
-				text = "배우자가 몇 해 일을 쉬고 " + kj(nm, "을", "를") + " 돌보기로 했다.";
+				text = "배우자가 몇 해 일을 내려놓고 " + kj(nm, "을", "를") + " 곁에서 키우기로 했다.";
 				break;
 			case "BC_GP":
-				text = "부모님께 " + kj(nm, "을", "를") + " 맡기고 일을 이어 갔다. 부모님께 신세를 졌다.";
+				text = "부모님께 " + kj(nm, "을", "를") + " 맡기고 일터로 돌아갔다. 퇴근길마다 부모님 댁에 들러 아이를 안아 보았다.";
 				break;
 			case "BC_PAY":
 				s.careUntil = age + 3;
-				text = kj(nm, "을", "를") + " 어린이집에 맡기고 일을 이어 갔다.";
+				text = kj(nm, "을", "를") + " 어린이집에 맡기고 일터로 돌아갔다. 아침마다 현관에서 작은 손을 놓고 나왔다.";
 				break;
 			case "KS_PUB":
-				text = kj(nm, "을", "를") + " 집 근처 공립 학교에 입학시켰다.";
+				text = kj(nm, "을", "를") + " 집 근처 공립 학교에 보냈다. 입학식 날 운동장에서 한참 손을 흔들었다.";
 				break;
 			case "KS_PRIV":
 				s.kidPriv = true;
-				text = kj(nm, "을", "를") + " 사립학교에 보냈다.";
+				text = kj(nm, "을", "를") + " 사립학교에 입학시켰다. 교복 값부터 만만치 않았다.";
 				break;
 			case "DS_HIT":
-				text = "매를 들었다. " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 울음은 멎었지만 며칠 동안 나를 똑바로 보지 않았다." : " 대꾸는 없었고, 며칠 동안 나와 눈을 마주치지 않았다.");
+				text = "참지 못하고 매를 들었다. " + kj(nm, "이", "가") + (s.kidAge <= 6 ? " 울음을 그친 뒤에도 며칠 동안 내 눈을 피했다." : " 입을 꾹 다문 채 며칠 동안 내 쪽을 보지 않았다.");
 				break;
 			case "DS_CALM":
 				text = s.kidAge <= 6
@@ -8124,19 +8126,19 @@ public class EngineService {
 				if (random.nextDouble() < clamp(0.6 + (life.getRelation() - 50) / 300, 0.5, 0.85)) {
 					life.setRelation(life.getRelation() + 2);
 					life.setHappiness(life.getHappiness() + 1);
-					text = kj(nm, "과", "와") + " 마주 앉아 이야기했다. 서툴러도 약속을 하나 정했다.";
+					text = kj(nm, "과", "와") + " 무릎을 맞대고 앉았다. 서툴게나마 둘만의 약속을 하나 만들었다.";
 				} else {
 					life.setRelation(life.getRelation() + 1);
-					text = "타일렀지만 " + kj(nm, "이", "가") + " 한동안 또 " + (s.kidAge <= 6 ? "떼를 썼다" : "고집을 부렸다") + ". 그래도 하루하루 손에 익어 갔다.";
+					text = "타일렀지만 " + kj(nm, "이", "가") + " 한동안 또 " + (s.kidAge <= 6 ? "떼를 썼다" : "고집을 부렸다") + ". 그래도 날마다 조금씩 나아졌다.";
 				}
 				break;
 			case "KU_PAY":
 				fpay = Math.round(s.kuAmt);
-				text = nm + "의 등록금을 내주었다. 입학식 날 오래 손을 흔들었다.";
+				text = nm + "의 등록금 고지서를 들고 은행에 다녀왔다. 입학식 날 교문 앞에서 함께 사진을 찍었다.";
 				break;
 			case "KU_HALF":
 				fpay = Math.round(s.kuAmt / 2);
-				text = kj(nm, "과", "와") + " 학비를 둘이 절반씩 부담하기로 했다.";
+				text = kj(nm, "과", "와") + " 등록금을 반씩 나눠 내기로 했다. 나머지 반은 아이 이름으로 대출을 받았다.";
 				break;
 			case "KU_SELF":
 				if (random.nextDouble() < 0.25) {
@@ -8144,27 +8146,27 @@ public class EngineService {
 					if (life.getAssets() >= o2 && random.nextDouble() < clamp(life.getAssets() / Math.max(1, s.kuAmt), 0, 1)) {
 						fpay = o2;
 						life.setHappiness(life.getHappiness() + 1);
-						text = kj(nm, "이", "가") + " 학비가 부족하다고 연락이 와서 모자란 만큼 채워 주었다.";
+						text = kj(nm, "이", "가") + " 학비가 모자라다며 전화를 걸어왔다. 말없이 부족한 만큼 부쳐 주었다.";
 					} else {
 						life.setHappiness(life.getHappiness() - 6);
 						life.setRelation(life.getRelation() - 2);
-						text = kj(nm, "은", "는") + " 학비를 대지 못해 첫 학기를 끝으로 학교를 나왔다.";
+						text = kj(nm, "은", "는") + " 학비를 감당하지 못해 한 학기 만에 학교를 그만뒀다.";
 					}
 				} else {
 					life.setHappiness(life.getHappiness() + 2);
-					text = kj(nm, "은", "는") + " 일을 하며 자기 학비를 스스로 마련했다.";
+					text = kj(nm, "은", "는") + " 밤낮으로 아르바이트를 하며 제 학비를 직접 벌었다.";
 				}
 				break;
 			case "KW_HELP":
 				fpay = Math.round(s.kwAmt);
-				text = nm + "의 혼례 날, 손님들을 맞느라 하루 종일 서 있었다.";
+				text = nm + "의 혼례 날, 하객들에게 인사하느라 허리를 펼 새가 없었다.";
 				break;
 			case "KW_LITTLE":
 				fpay = Math.round(s.kwAmt * 0.25);
-				text = kj(nm, "이", "가") + " 결혼했다. 작은 정성을 보탰다.";
+				text = kj(nm, "이", "가") + " 결혼했다. 봉투에 작은 정성을 담아 건넸다.";
 				break;
 			case "KW_NONE":
-				text = kj(nm, "이", "가") + " 결혼했다. 식장에서 조용히 행복을 빌어 주었다.";
+				text = kj(nm, "이", "가") + " 결혼했다. 하객석 끝자리에서 두 사람의 앞날을 빌었다.";
 				break;
 			default:
 				break;
@@ -8219,12 +8221,12 @@ public class EngineService {
 			life.setHappiness(life.getHappiness() - 8);
 			life.setRelation(life.getRelation() - 4);
 			fixStats(life);
-			return "주가가 곤두박질쳤다. 넣은 돈의 상당 부분을 잃었다. (−" + won(life, loss) + ")";
+			return "주가가 바닥을 모르고 떨어졌다. 넣은 돈의 상당 부분을 잃었다. (−" + won(life, loss) + ")";
 		}
 		if (ret <= 0.1) {
 			life.setHappiness(life.getHappiness() - 1);
 			fixStats(life);
-			return "몇 해를 오르내린 주가는 결국 산 값 언저리로 돌아왔다. 남은 건 졸인 마음뿐이었다.";
+			return "주가는 몇 해를 오르락내리락하다 처음 산 값으로 돌아왔다. 애태운 시간만 남았다.";
 		}
 		long gain = Math.round(t * Math.min(1.5, ret));
 		life.setAssets(life.getAssets() + gain);
@@ -8232,7 +8234,7 @@ public class EngineService {
 		life.setHappiness(life.getHappiness() + 5);
 		life.setRelation(life.getRelation() + 2);
 		fixStats(life);
-		return "고른 주식이 올라 쏠쏠한 이익을 봤다. (+" + won(life, gain) + ")";
+		return "골라 둔 주식이 꾸준히 올라 제법 짭짤한 이익을 챙겼다. (+" + won(life, gain) + ")";
 	}
 
 	// 세상을 떠날 때 재산이 어떻게 나뉘었는지 (유언장 · 나라별 법 · 빚)

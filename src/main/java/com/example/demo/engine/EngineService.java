@@ -1915,6 +1915,10 @@ public class EngineService {
 			} else {
 				life.setDeathCause(deathCause(life));
 			}
+			// 첫해에 떠난 아기: 아직 기록이 한 줄도 없어 인생 기록·추모관이 텅 비었음 (12/21) → 집안 소개 줄만은 남김
+			if (life.getCurrentAge() == 0) {
+				saveEventLog(life, 0, null, null, homeLine(life, stat));
+			}
 			finalResult(life);
 			// 재산이 어떻게 나뉘었는지: 화면에선 사망 줄 뒤에 (eventType INHERIT)
 			String inh = inheritText(life);
@@ -3813,7 +3817,9 @@ public class EngineService {
 					life.setJobYears(0);
 					addExperience(life, job.getJobId()); // 직업 경험 (C05)
 					// 인생 기록 (EVENT_ID는 비워 둠: LIFE_EVENT_LOG.EVENT_ID는 빈 값 허용)
-					saveEventLog(life, age, null, null, "모아 둔 돈이 바닥을 보여 " + job.getJobName() + " 일을 다시 시작했다.");
+					// 직업 이름의 괄호 설명은 빼고, '다시'는 일하러 나간 것에 붙임 (12/21: 해 본 적 없는 '소농 (자급 농사) 일을 다시 시작했다')
+					String jn = job.getJobName().replaceAll("\\s*\\(.*?\\)", "");
+					saveEventLog(life, age, null, null, "모아 둔 돈이 바닥을 보여 다시 일을 구했다. " + jn + " 일을 시작했다.");
 				}
 			}
 			return;
@@ -5433,6 +5439,8 @@ public class EngineService {
 
 	private static final java.util.regex.Pattern KID_CAL = java.util.regex.Pattern
 			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (\\S+?)(이라고|라고) 적어 두었다\\.");
+	private static final java.util.regex.Pattern ACUTE_CAL = java.util.regex.Pattern
+			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (뇌졸중|심장마비|심근경색|뇌출혈)(이라고|라고) 적어 두었다\\.");
 	private static final java.util.regex.Pattern KID_ASK = java.util.regex.Pattern.compile("진단서를 받아 든 .+? 그 말을 두 번 되물었다");
 
 	private String fitText(LifeDTO life, int age, String t) {
@@ -5442,7 +5450,9 @@ public class EngineService {
 			t = t.replace("상자 하나에 다 들어가는 짐을 안고 책상을 비웠다", "쓰던 연장과 짐을 챙겨 일터를 나왔다")
 					.replace("책상을 비웠다. 상자 하나에 다 들어가는 짐이 생각보다 가벼웠다", "일터를 나왔다. 챙겨 나온 짐이 생각보다 가벼웠다")
 					.replace("사원증을 반납했다", "일터를 떠났다")
-					.replace("책상을 비웠다", "일터를 정리했다");
+					.replace("책상을 비웠다", "일터를 정리했다")
+					.replace("인사팀에 정식으로", "윗사람에게 정식으로") // 직장 괴롭힘 신고 (12/21: 환경미화원이 '인사팀'·'사무실')
+					.replace("사무실 공기", "일터 공기");
 		}
 		// 2. 제 일을 하는 사람의 '사내 표창식' → 솜씨를 알아주는 손님들
 		if (ownWork(life) && t.contains("사내 표창식에서 이름이 불렸다")) {
@@ -5452,7 +5462,20 @@ public class EngineService {
 		}
 		// 3. 일하지 않는 사람(은퇴·실직)의 '퇴근 뒤' (12/21 점검: 은퇴 8년 뒤 '퇴근 뒤 어학원에 다니며')
 		if (!"EMPLOYED".equals(life.getJobStatus())) {
-			t = t.replace("퇴근 뒤 ", "틈날 때마다 ");
+			t = t.replace("퇴근 뒤 ", "틈날 때마다 ")
+					.replace("퇴근길에 한 정거장 먼저 내려 걷기 시작했다", "저녁마다 동네를 한 바퀴씩 걷기 시작했다"); // 12/21: 은퇴 3년 뒤 '퇴근길에'
+		}
+		// 5. 갑자기 오는 병(뇌졸중·심장마비)은 '피로가 몇 달째'가 어색 → 쓰러져 실려 간 문장 (12/21: 77세 '몇 달 피로 … 뇌졸중')
+		java.util.regex.Matcher am = ACUTE_CAL.matcher(t);
+		if (am.find()) {
+			t = am.replaceFirst(java.util.regex.Matcher.quoteReplacement(
+					"갑자기 쓰러져 병원에 실려 갔다. 의사는 " + am.group(1) + am.group(2) + " 했다."));
+		}
+		// 6. 부모님 중 한 분만 계시면 '부모님' → '어머니'·'아버지' (일상 문장과 같은 규칙, 이벤트 문장에도)
+		//    (12/21: 어머니가 떠나신 6년 뒤 '이제 부모님 품을 떠날 때일까', 아버지가 안 계신데 '고향의 부모님 가게')
+		//    두 분 다 떠나셨으면(부모 생존 N) 바꾸지 않음: '부모님이 남긴 재산' 같은 별세 문장은 그대로
+		if (!"N".equals(life.getParentAlive())) {
+			t = EngineStory.parentWord(life, t);
 		}
 		// 4. 어린아이가 직접 병원 결과를 적고 되묻는 문장 → 부모님·어른들 쪽에서 (12/21 점검: 3살이 달력에 '홍역'이라고 적음)
 		if (age <= 12) {

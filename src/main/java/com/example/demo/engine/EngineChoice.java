@@ -216,7 +216,24 @@ public class EngineChoice {
 			return true;
 		}
 		String old = OLD.get(res);
-		return old != null && t.startsWith(old);
+		if (old != null && t.startsWith(old)) {
+			return true;
+		}
+		// 저장할 때 직업·처지에 맞게 고친 문장(EngineService.fitText)도 원래 결과 문장으로 알아보게
+		String u = unfit(t);
+		return !u.equals(t) && (u.startsWith(res) || old != null && u.startsWith(old));
+	}
+
+	// fitText 가 바꾼 표현을 원래 표현으로 되돌림 (알아보기용, 기록은 바꾸지 않음)
+	private static String unfit(String t) {
+		return t.replace("쓰던 연장과 짐을 챙겨 일터를 나왔다", "상자 하나에 다 들어가는 짐을 안고 책상을 비웠다")
+				.replace("일터를 나왔다. 챙겨 나온 짐이 생각보다 가벼웠다", "책상을 비웠다. 상자 하나에 다 들어가는 짐이 생각보다 가벼웠다")
+				.replace("일터를 떠났다", "사원증을 반납했다")
+				.replace("일터를 정리했다", "책상을 비웠다")
+				.replace("윗사람에게 정식으로", "인사팀에 정식으로")
+				.replace("일터 공기", "사무실 공기")
+				.replace("틈날 때마다 ", "퇴근 뒤 ")
+				.replace("저녁마다 동네를 한 바퀴씩 걷기 시작했다", "퇴근길에 한 정거장 먼저 내려 걷기 시작했다");
 	}
 
 	static {

@@ -233,6 +233,15 @@ public class EventService {
 		return false;
 	}
 
+	// 최근 MAX_COOLDOWN 년 안에 같은 일반 이벤트를 겪었는지 (일반 이벤트는 경험 ID = 이벤트 ID)
+	private boolean hadRecently(String eventId, List<Map<String, Object>> recentExps, int age) {
+		for (Map<String, Object> row : recentExps) {
+			if (eventId.equals(row.get("EXP_ID")) && age - ((Number) row.get("AGE")).intValue() < MAX_COOLDOWN)
+				return true;
+		}
+		return false;
+	}
+
 	// 부모님 별세 이벤트 → 엔진 결과 동작 (템플릿 동작 PARENT_DEATH 대신 누가 떠나셨는지 알려 줌)
 	// CAR·FIRE 는 사고로 함께 별세 (내 이벤트가 낮은 확률로 굴림)
 	private static final Map<String, String> PARENT_ACTION = Map.of("LE_PARENT_DEATH_MOTHER", "PARENT_DEATH_MOTHER",
@@ -498,6 +507,10 @@ public class EventService {
 			GameEventDTO e = pickEvent(t, age, life.getGender(), life.getWealthClass(), expIds);
 			if (e == null)
 				continue; // 조건 맞는 이벤트 없음
+			// 상장·표창·합격 같은 좋은 소식(LE_SUCCESS_)은 5년 안에 같은 일이 다시 나오지 않게
+			// (12/21 점검: 47세·49세에 '사내 표창식' 두 번)
+			if (e.getEventId() != null && e.getEventId().startsWith("LE_SUCCESS_") && hadRecently(e.getEventId(), recentExps, age))
+				continue;
 			if ("Y".equals(e.getIsChoice())) {
 				if (hasChoice || askedRecently(e.getEventId(), recentExps, age))
 					continue; // 이미 선택 이벤트가 있거나, 최소 간격이 안 지난 이벤트면 건너뜀

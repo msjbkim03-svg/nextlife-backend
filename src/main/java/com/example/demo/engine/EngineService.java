@@ -2479,7 +2479,7 @@ public class EngineService {
 		life.setIncomeRate(job.getIncomeRate());
 		life.setPrepScore(0);
 		life.setJobName(job.getJobName());
-		String note = "가게를 열어 " + job.getJobName() + "이 되었다.";
+		String note = "가게를 열어 " + kj(job.getJobName(), "이", "가") + " 되었다."; // 직업 이름 받침에 맞춰 이/가 (12/17)
 		saveEventLog(life, age, null, null, note);
 		shown.add(noteEvent(note));
 	}

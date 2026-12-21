@@ -76,14 +76,6 @@ public class MemorialDAO {
 		return mybatis.update("memorial.plusTributeCount", postId);
 	}
 
-	public int deleteTribute(int postId, int memberId) {
-		return mybatis.delete("memorial.deleteTribute", Map.of("postId", postId, "memberId", memberId));
-	}
-
-	public int minusTributeCount(int postId) {
-		return mybatis.update("memorial.minusTributeCount", postId);
-	}
-
 	public int plusViewCount(int postId) {
 		return mybatis.update("memorial.plusViewCount", postId);
 	}

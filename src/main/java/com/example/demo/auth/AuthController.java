@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.demo.commons.JwtUtil;
+import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
 
@@ -26,12 +27,15 @@ public class AuthController {
 	private final AuthTokens tokens;
 	private final JwtUtil jwt;
 	private final MemberDAO memberDAO;
+	private final OnlineTracker online;
 
-	public AuthController(RefreshTokenService refresh, AuthTokens tokens, JwtUtil jwt, MemberDAO memberDAO) {
+	public AuthController(RefreshTokenService refresh, AuthTokens tokens, JwtUtil jwt, MemberDAO memberDAO,
+			OnlineTracker online) {
 		this.refresh = refresh;
 		this.tokens = tokens;
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
+		this.online = online;
 	}
 
 	// POST /api/auth/refresh
@@ -76,7 +80,10 @@ public class AuthController {
 	// POST /api/auth/logout  → 이 브라우저의 Refresh 토큰을 지우고 쿠키도 지움
 	@PostMapping("/logout")
 	public ResponseEntity<Map<String, Object>> logout(HttpServletRequest request, HttpServletResponse response) {
-		refresh.revoke(AuthTokens.readCookie(request));
+		Integer memberId = refresh.revoke(AuthTokens.readCookie(request));
+		if (memberId != null) {
+			online.leave(memberId); // 로그아웃하면 바로 오프라인
+		}
 		tokens.clearCookie(response);
 		return ResponseEntity.ok(Map.of("message", "로그아웃했어요."));
 	}

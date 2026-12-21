@@ -133,7 +133,7 @@ public class ChatPresenceStore {
 		if (old != null && old.getCountryCode() != null && !old.getCountryCode().equals(p.getCountryCode())) {
 			redis.opsForSet().remove(C + old.getCountryCode(), gid);
 		}
-		if (old != null && old.getMemberId() > 0 && old.getMemberId() != p.getMemberId()) {
+		if (old != null && old.getMemberId() != 0 && old.getMemberId() != p.getMemberId()) {
 			redis.opsForSet().remove(M + old.getMemberId(), gid);
 		}
 		if (old != null && old.getClientId() != null && !old.getClientId().equals(p.getClientId())) {
@@ -150,9 +150,14 @@ public class ChatPresenceStore {
 		return true;
 	}
 
+	// 손님이 로그인해서 회원으로 바뀌면 예전 손님 번호의 탭 모음에서 빼기
+	public void unlinkMember(int memberId, String gid) {
+		redis.opsForSet().remove(M + memberId, gid);
+	}
+
 	private void index(String gid, ChatPlayerDTO p) {
 		redis.opsForSet().add(C + p.getCountryCode(), gid);
-		if (p.getMemberId() > 0) redis.opsForSet().add(M + p.getMemberId(), gid);
+		if (p.getMemberId() != 0) redis.opsForSet().add(M + p.getMemberId(), gid);
 		if (p.getClientId() != null && !p.getClientId().isEmpty()) redis.opsForSet().add(K + p.getClientId(), gid);
 	}
 
@@ -166,7 +171,7 @@ public class ChatPresenceStore {
 
 	private void unindex(String gid, ChatPlayerDTO p) {
 		if (p.getCountryCode() != null) redis.opsForSet().remove(C + p.getCountryCode(), gid);
-		if (p.getMemberId() > 0) redis.opsForSet().remove(M + p.getMemberId(), gid);
+		if (p.getMemberId() != 0) redis.opsForSet().remove(M + p.getMemberId(), gid);
 		if (p.getClientId() != null && !p.getClientId().isEmpty()) redis.opsForSet().remove(K + p.getClientId(), gid);
 	}
 

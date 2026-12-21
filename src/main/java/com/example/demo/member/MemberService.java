@@ -1,14 +1,17 @@
 package com.example.demo.member;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -26,6 +29,10 @@ import jakarta.mail.internet.MimeMessage;
 @Service
 public class MemberService {
 
+	// 서버 기록(로그) - 운영 서버에서는 /var/log/lifeproject/app-*.log 파일에 남음 (12/18)
+	//   printStackTrace 는 이 파일에 안 남아서 메일이 안 갔을 때 원인을 찾기 어려웠음
+	private static final Logger log = LoggerFactory.getLogger(MemberService.class);
+
 	// 인증 메일은 이 일꾼 2명이 차례로 보냄 (요청마다 새 스레드를 만들지 않게 → 한꺼번에 몰려도 서버가 버팀)
 	private static final ExecutorService MAIL_WORKERS = Executors.newFixedThreadPool(2);
 
@@ -33,16 +40,21 @@ public class MemberService {
 	//   같은 IP + 같은 아이디로 15분 안에 5번 틀리면 → 그다음부터는 로봇 확인(reCAPTCHA)을 통과해야 로그인
 	//   예전: 아이디만 보고 5분 잠금 → 남이 내 아이디로 일부러 틀려서 나를 잠글 수 있었음
 	//   지금: ① 다른 컴퓨터(IP)에서 틀린 건 내 횟수에 안 들어감 ② 잠그지 않고 로봇 확인만 → 주인은 바로 들어올 수 있음
+	// 틀린 횟수는 Redis 에 셈 (12/18) → 서버가 여러 대여도 같이 셈, 서버를 껐다 켜도 남음
+	//   login:fail:{아이디 소문자}  HASH  IP → 틀린 횟수, 15분 동안 안 틀리면 Redis 가 통째로 지움
 	private static final int MAX_LOGIN_FAIL = 5;
 	private static final int MAX_AUTH_PER_DAY = 10; // 한 이메일로 하루에 받을 수 있는 인증번호 수 (11/30)
-	private static final long LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000L;
+	private static final Duration FAIL_WINDOW = Duration.ofMinutes(15);
+	private static final String LOGIN_FAIL = "login:fail:";
 
-	private static class LoginAttempt {
-		int failCount;
-		long lastFailAt;
-	}
+	// 정보 수정(M05)·탈퇴(M06)에서 현재 비밀번호를 15분 안에 5번 틀리면 15분 동안 확인을 막음 (12/18)
+	// → 남이 내 로그인 토큰을 훔쳐도 비밀번호를 계속 넣어 보며 맞힐 수 없게
+	//   pw:fail:{회원번호}  틀린 횟수, 처음 틀린 때부터 15분 뒤 Redis 가 지움
+	private static final int MAX_PW_FAIL = 5;
+	private static final String PW_FAIL = "pw:fail:";
+	public static final String PW_LOCK_MSG = "비밀번호를 5번 틀려서 15분 동안 확인을 막았어요. 잠시 뒤 다시 해 주세요.";
 
-	private final Map<String, LoginAttempt> loginAttempts = new ConcurrentHashMap<>();
+	private final StringRedisTemplate redis;
 
 	private MemberDAO dao;
 	private ChatDAO chatDAO;           // 금칙어 목록 (BANNED_WORD, 닉네임에도 금칙어 막기)
@@ -61,11 +73,12 @@ public class MemberService {
 	private RestClient restClient = RestClient.create(); // 구글(reCAPTCHA·OAuth)에 요청 보내는 도구
 
 	public MemberService(MemberDAO dao, ChatDAO chatDAO, JavaMailSender mailSender,
-			@Value("${spring.mail.username}") String mailFrom) {
+			@Value("${spring.mail.username}") String mailFrom, StringRedisTemplate redis) {
 		this.dao = dao;
 		this.chatDAO = chatDAO;
 		this.mailSender = mailSender;
 		this.mailFrom = mailFrom;
+		this.redis = redis;
 	}
 
 	// 금칙어 포함 여부 (띄어쓰기·대소문자 무시)
@@ -196,22 +209,20 @@ public class MemberService {
 		return isGoogleAccount(dao.selectById(memberId));
 	}
 
-	// 틀린 횟수를 세는 열쇠 = "IP|아이디" (아이디는 소문자)
-	private String loginKey(String ip, String loginId) {
-		return (ip == null ? "" : ip) + "|" + loginId.trim().toLowerCase();
+	// 틀린 횟수 열쇠 = Redis 키 "login:fail:아이디(소문자)" 안의 칸 "IP"
+	private String loginKey(String loginId) {
+		return LOGIN_FAIL + loginId.trim().toLowerCase();
+	}
+
+	private String ipField(String ip) {
+		return ip == null ? "" : ip;
 	}
 
 	// 이 컴퓨터(IP)에서 이 아이디로 로그인하려면 로봇 확인이 필요한지 (15분 안에 5번 이상 틀림)
 	public boolean needLoginCaptcha(String loginId, String ip) {
 		if (loginId == null || loginId.isBlank()) return false;
-		String key = loginKey(ip, loginId);
-		LoginAttempt attempt = loginAttempts.get(key);
-		if (attempt == null) return false;
-		if (System.currentTimeMillis() - attempt.lastFailAt > LOGIN_FAIL_WINDOW_MS) {
-			loginAttempts.remove(key, attempt); // 15분 지났으면 처음부터 다시 셈
-			return false;
-		}
-		return attempt.failCount >= MAX_LOGIN_FAIL;
+		Object count = redis.opsForHash().get(loginKey(loginId), ipField(ip));
+		return count != null && Long.parseLong(count.toString()) >= MAX_LOGIN_FAIL;
 	}
 
 	// 로그인 로봇 확인 (회원가입과 같은 reCAPTCHA 검사)
@@ -219,18 +230,29 @@ public class MemberService {
 		return verifyCaptcha(token);
 	}
 
-	private void recordLoginFail(String key) {
-		long now = System.currentTimeMillis();
-		if (loginAttempts.size() > 1000) {
-			loginAttempts.entrySet().removeIf(e -> now - e.getValue().lastFailAt > LOGIN_FAIL_WINDOW_MS);
+	// 틀린 횟수 +1, 15분 시계는 다시 처음부터 (15분 동안 안 틀리면 Redis 가 지움)
+	private void recordLoginFail(String key, String ip) {
+		redis.opsForHash().increment(key, ipField(ip), 1);
+		redis.expire(key, FAIL_WINDOW);
+	}
+
+	// ----- 정보 수정·탈퇴의 현재 비밀번호 확인 횟수 -----
+
+	// 지금 막혀 있는지 (15분 안에 5번 틀림)
+	public boolean isPasswordLocked(int memberId) {
+		String count = redis.opsForValue().get(PW_FAIL + memberId);
+		return count != null && Long.parseLong(count) >= MAX_PW_FAIL;
+	}
+
+	private void recordPasswordFail(int memberId) {
+		Long count = redis.opsForValue().increment(PW_FAIL + memberId);
+		if (count != null && count == 1) {
+			redis.expire(PW_FAIL + memberId, FAIL_WINDOW); // 처음 틀린 때부터 15분
 		}
-		loginAttempts.compute(key, (k, prev) -> {
-			boolean expired = prev == null || now - prev.lastFailAt > LOGIN_FAIL_WINDOW_MS;
-			LoginAttempt a = expired ? new LoginAttempt() : prev;
-			a.failCount++;
-			a.lastFailAt = now;
-			return a;
-		});
+	}
+
+	private void clearPasswordFail(int memberId) {
+		redis.delete(PW_FAIL + memberId);
 	}
 
 	// ===== 로그인 (M02) =====
@@ -243,28 +265,28 @@ public class MemberService {
 		loginId = loginId.trim();
 		if (loginId.isEmpty()) return null;
 
-		String key = loginKey(ip, loginId);
+		String key = loginKey(loginId);
 
 		// 1. 아이디로 회원 찾기
 		MemberDTO member = dao.selectByLoginId(loginId);
 		if (member == null) {
-			recordLoginFail(key);
+			recordLoginFail(key, ip);
 			return null; // 없는 아이디
 		}
 
 		// 2. 탈퇴한 회원은 로그인 불가
 		if ("WITHDRAWN".equals(member.getStatus())) {
-			recordLoginFail(key);
+			recordLoginFail(key, ip);
 			return null;
 		}
 
 		// 3. 입력한 비밀번호를 DB의 BCrypt 값과 비교
 		if (!encoder.matches(password, member.getPassword())) {
-			recordLoginFail(key);
+			recordLoginFail(key, ip);
 			return null;
 		}
 
-		loginAttempts.remove(key);
+		redis.opsForHash().delete(key, ipField(ip)); // 맞혔으면 이 컴퓨터의 틀린 횟수 지우기
 		return member;
 	}
 
@@ -456,10 +478,14 @@ public class MemberService {
 		boolean isGoogle = me.getLoginId() != null && me.getLoginId().startsWith("g_");
 
 		// 2. 현재 비밀번호 확인 (구글 소셜 로그인 계정은 비밀번호가 없으므로 건너뜀)
+		//    15분 안에 5번 틀렸으면 맞든 틀리든 확인하지 않고 막음
 		if (!isGoogle) {
+			if (isPasswordLocked(memberId)) return PW_LOCK_MSG;
 			if (dto.getCurrentPassword() == null || !encoder.matches(dto.getCurrentPassword(), me.getPassword())) {
-				return "현재 비밀번호가 맞지 않아요.";
+				recordPasswordFail(memberId);
+				return isPasswordLocked(memberId) ? PW_LOCK_MSG : "현재 비밀번호가 맞지 않아요.";
 			}
+			clearPasswordFail(memberId);
 		} else {
 			// 구글 연동 계정은 구글 이메일을 그대로 유지하고 비밀번호 변경은 하지 않음
 			dto.setEmail(cleanEmail(me.getEmail()));
@@ -527,7 +553,12 @@ public class MemberService {
 			String verifiedEmail = cleanEmail((String) gInfo.get("email"));
 			if (verifiedEmail == null || !verifiedEmail.equals(cleanEmail(me.getEmail()))) return false;
 		} else {
-			if (password == null || !encoder.matches(password, me.getPassword())) return false;
+			if (isPasswordLocked(memberId)) return false; // 15분 안에 5번 틀림 → 컨트롤러가 막힘 안내
+			if (password == null || !encoder.matches(password, me.getPassword())) {
+				recordPasswordFail(memberId);
+				return false;
+			}
+			clearPasswordFail(memberId);
 		}
 
 		if (dao.updateWithdrawn(memberId) == 0) return false;
@@ -589,7 +620,8 @@ public class MemberService {
 					sendCodeMail(email, code, purpose);
 				} catch (Exception e) {
 					// 메일이 안 나가도 화면에는 똑같은 문구를 보여 줌 (가입 여부 노출 방지)
-					e.printStackTrace();
+					// 기록에는 용도만 남김 (이메일 주소·인증번호는 안 남김)
+					log.warn("인증 메일을 못 보냈어요 (용도 {})", purpose, e);
 				}
 			});
 		}
@@ -696,8 +728,8 @@ public class MemberService {
 
 		// 4. BCrypt 로 바꿔서 저장 + 이 아이디의 틀린 횟수 지우기 (어느 IP 것이든 모두)
 		dao.updatePassword(member.getMemberId(), encoder.encode(newPw));
-		String suffix = "|" + member.getLoginId().toLowerCase();
-		loginAttempts.keySet().removeIf(k -> k.endsWith(suffix));
+		redis.delete(loginKey(member.getLoginId()));
+		clearPasswordFail(member.getMemberId()); // 이메일로 본인 확인했으니 정보 수정 막힘도 풀어 줌
 		return null;
 	}
 
@@ -738,7 +770,7 @@ public class MemberService {
 		try {
 			sendCodeMail(newEmail, code, "CHANGE_EMAIL");
 		} catch (Exception e) {
-			e.printStackTrace();
+			log.warn("이메일 변경 인증 메일을 못 보냈어요", e);
 			return "메일을 보내지 못했어요. 이메일 주소를 확인하고 1분 뒤 다시 받아 주세요.";
 		}
 		return null;

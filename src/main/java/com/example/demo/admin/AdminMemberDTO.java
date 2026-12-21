@@ -13,6 +13,7 @@ public class AdminMemberDTO {
 	private String status;       // ACTIVE / WITHDRAWN
 	private String joinDate;     // SQL 에서 'YYYY-MM-DD' 글자로 바꿔서 받음
 	private int lifeCount;       // 끝난 인생 수
+	private boolean online;      // 지금 접속 중 (DB 가 아니라 Redis 에서 채움)
 
 	public int getMemberId() {
 		return memberId;
@@ -92,5 +93,13 @@ public class AdminMemberDTO {
 
 	public void setLifeCount(int lifeCount) {
 		this.lifeCount = lifeCount;
+	}
+
+	public boolean isOnline() {
+		return online;
+	}
+
+	public void setOnline(boolean online) {
+		this.online = online;
 	}
 }

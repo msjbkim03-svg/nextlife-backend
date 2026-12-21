@@ -75,7 +75,7 @@ public class MemberController {
 	// 같은 컴퓨터(IP)에서 같은 아이디로 5번 틀리면 그다음부터는 로봇 확인(captchaToken)이 있어야 함 (11/30)
 	public ResponseEntity<Map<String, Object>> login(@RequestBody MemberLoginDTO dto, HttpServletRequest request,
 			HttpServletResponse response) {
-		String ip = request.getRemoteAddr(); // 요청한 컴퓨터 주소 (80번 포트로 바로 받아서 진짜 접속 IP)
+		String ip = request.getRemoteAddr(); // 요청한 컴퓨터 주소 (nginx 를 거쳐 와도 server.forward-headers-strategy=native 덕분에 진짜 접속 IP)
 
 		// 1. 로봇 확인이 필요한데 토큰이 없거나 가짜면 → 비밀번호는 검사하지 않고 돌려보냄
 		if (service.needLoginCaptcha(dto.getLoginId(), ip) && !service.checkLoginCaptcha(dto.getCaptchaToken())) {
@@ -262,7 +262,7 @@ public class MemberController {
 		if (!ok) {
 			String msg = service.isGoogleMemberId(id)
 					? "Google 본인 확인에 실패했어요. 연동된 계정으로 다시 인증해 주세요."
-					: "비밀번호가 맞지 않아요.";
+					: service.isPasswordLocked(id) ? MemberService.PW_LOCK_MSG : "비밀번호가 맞지 않아요.";
 			return ResponseEntity.badRequest().body(Map.of("message", msg));
 		}
 		return ResponseEntity.ok(Map.of("message", "탈퇴했어요."));

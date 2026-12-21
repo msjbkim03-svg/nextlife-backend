@@ -5410,7 +5410,8 @@ public class EngineService {
 			if (p > 0 && random.nextDouble() < p) {
 				life.setJobStatus("UNEMPLOYED");
 				life.setJobYears(0);
-				saveEventLog(life, age, null, null, shop ? "발길이 끊긴 거리에서 버티다 결국 가게 문을 닫았다."
+				// 12/21 5차: 농부·어부·목축업도 '가게 문을 닫았다'가 나와서, 가게 문장은 장사하는 사람만
+				saveEventLog(life, age, null, null, shop && (life.getJobId() != null && life.getJobId().contains("BIZ") || shopWork(life)) ? "발길이 끊긴 거리에서 버티다 결국 가게 문을 닫았다."
 						: fieldWork(life) ? "일감이 뚝 끊겨 일터에서 더는 부르지 않았다. 손에 익은 연장을 챙겨 집으로 돌아왔다."
 						: "구조조정 바람 속에 명예퇴직 서류를 받아 들었다. 오래 다닌 직장에 마지막 인사를 했다.");
 			}
@@ -5447,8 +5448,17 @@ public class EngineService {
 			return true;
 		}
 		String n = jobNameOf(l);
-		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "소상인", "농부", "농사", "농업", "농민", "소작", "자작농", "어부", "어업", "목축", "과수", "크리에이터", "예술가", "자영")
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "소상인", "농부", "농사", "농업", "농민", "농장", "목장", "소작", "자작농", "어부", "어업", "목축", "과수", "크리에이터", "예술가", "자영")
 				.anyMatch(n::contains);
+	}
+
+	// 가게·좌판을 꾸리는 사람 (노점상·상인·상점 주인): '목 좋은 자리'·'가게 문을 닫았다'가 맞는 사람 (12/21 5차)
+	private boolean shopWork(LifeDTO l) {
+		if ("JOB_OWNER".equals(l.getJobId())) {
+			return true;
+		}
+		String n = jobNameOf(l);
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "상점", "가게").anyMatch(n::contains);
 	}
 
 	// 책상 없이 몸으로 일하는 사람 (제 일 포함): '책상을 비웠다'·'사원증 반납'이 어색
@@ -5479,7 +5489,10 @@ public class EngineService {
 					.replace("사원증을 반납했다", "일터를 떠났다")
 					.replace("책상을 비웠다", "일터를 정리했다")
 					.replace("인사팀에 정식으로", "윗사람에게 정식으로") // 직장 괴롭힘 신고 (12/21: 환경미화원이 '인사팀'·'사무실')
-					.replace("사무실 공기", "일터 공기");
+					.replace("사무실 공기", "일터 공기")
+					// 12/21 5차: 배달 기사·농장 주인이 '책상을 비우지 않고'·'같은 책상에 앉았다'
+					.replace("책상을 비우지 않고 몇 해 더 출근하기로 했다", "일손을 놓지 않고 몇 해 더 일하기로 했다")
+					.replace("계약직으로 다시 같은 책상에 앉았다. 월급봉투만 얇아졌다", "계약직으로 같은 일터에 다시 나갔다. 벌이만 줄었다");
 		}
 		// 2. 제 일을 하는 사람의 '사내 표창식' → 솜씨를 알아주는 손님들
 		if (ownWork(life) && t.contains("사내 표창식에서 이름이 불렸다")) {
@@ -5505,6 +5518,9 @@ public class EngineService {
 		//    두 분 다 떠나셨으면(부모 생존 N) 바꾸지 않음: '부모님이 남긴 재산' 같은 별세 문장은 그대로
 		if (!"N".equals(life.getParentAlive())) {
 			t = EngineStory.parentWord(life, t);
+		} else {
+			// 6-1. 독립을 고민하던 해에 남은 한 분마저 떠나심 (12/21 5차: 어머니·아버지 다 별세한 해에 '부모님이 차려 주는 아침밥')
+			t = t.replace("부모님이 차려 주는 아침밥을 조금 더 먹기로 하고", "부모님이 떠나신 빈집에 그대로 머물기로 하고");
 		}
 		// 4. 어린아이가 직접 병원 결과를 적고 되묻는 문장 → 부모님·어른들 쪽에서 (12/21 점검: 3살이 달력에 '홍역'이라고 적음)
 		if (age <= 12) {
@@ -5521,7 +5537,7 @@ public class EngineService {
 	// 일자리를 잃은 해에는 jobStatus 가 이미 UNEMPLOYED 라 직업 이름으로 봄 (이름이 남아 있으면)
 	private boolean fieldJobName(LifeDTO l) {
 		String n = jobNameOf(l);
-		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "농부", "농사", "농업", "농민", "소작", "자작농", "어부", "어업", "목축", "노동자", "미화원", "청소", "짐꾼",
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "농부", "농사", "농업", "농민", "농장", "목장", "소작", "자작농", "어부", "어업", "목축", "노동자", "미화원", "청소", "짐꾼",
 				"날품", "일용", "건설", "광부", "목수", "용접", "배관", "미용", "재봉", "봉제", "운전", "기사", "배달", "가사", "경비", "요리", "정비")
 				.anyMatch(n::contains);
 	}
@@ -7001,7 +7017,7 @@ public class EngineService {
 				}
 				if (t.startsWith("일을 줄여 시간제로 몇 해 더") || t.startsWith("몇 해 더 일하기로 했다") || t.startsWith("은퇴하지 않고 몇 해 더")
 						|| t.startsWith("정년 뒤 계약직으로")
-						|| t.startsWith("주 사흘만 나가는 시간제로") || t.startsWith("책상을 비우지 않고 몇 해 더") || t.startsWith("정년 퇴임식을 마치고도 계약직으로")) { // 12/16 새 문장
+						|| t.startsWith("주 사흘만 나가는 시간제로") || t.startsWith("책상을 비우지 않고 몇 해 더") || t.startsWith("일손을 놓지 않고 몇 해 더") || t.startsWith("정년 퇴임식을 마치고도 계약직으로")) { // 12/16 새 문장
 					s.retUntil = g.getAge() + 5;
 				}
 				if (t.contains("내 집을 마련했다")) {
@@ -8151,7 +8167,8 @@ public class EngineService {
 			JobDTO cur = life.getJobId() == null ? null : findJob(life.getJobId());
 			// 11/26 최종 점검: '직장을 옮겼다. 하는 일은 ○○ 그대로다'가 이직을 안 한 것처럼 읽혀서, 옮긴 것·같은 일·오른 벌이를 함께
 			// 노점상에게 '새 명함'이 어색 / 12/21: 농장 일꾼·가사도우미도 '새 명함'
-			text = (ownWork(life) ? "더 목이 좋은 자리로 옮겨 새로 시작했다."
+			// 12/21 5차: 목축업에 '목이 좋은 자리' → 장사하는 사람만
+			text = (shopWork(life) ? "더 목이 좋은 자리로 옮겨 새로 시작했다."
 					: fieldWork(life) ? "조건이 더 나은 일터로 옮겼다."
 					: "조건이 더 나은 곳으로 옮겨 새 명함을 받았다.")
 					+ (cur != null ? " " + cur.getJobName() + " 일은 그대로 이어 가고," : "")

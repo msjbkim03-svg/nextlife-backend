@@ -23,13 +23,13 @@ jobs:
       - name: Build
         run: mvn clean package -DskipTests
 
-      - name: Upload JAR and deploy files
+      - name: Upload JAR
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.GCP_HOST }}
           username: ${{ secrets.GCP_USERNAME }}
           key: ${{ secrets.GCP_SSH_KEY }}
-          source: "target/*.jar,deploy/*"
+          source: "target/*.jar"
           target: "~/app"
           strip_components: 1
           rm: true
@@ -42,5 +42,6 @@ jobs:
           key: ${{ secrets.GCP_SSH_KEY }}
           script: |
             cd ~/app
-            sed -i 's/\r$//' deploy.sh
-            bash deploy.sh
+            sudo pkill -f '[L]ifeProject.*\.jar' || true
+            sleep 2
+            sudo nohup java -Duser.timezone=Asia/Seoul -jar *.jar > nohup.out 2>&1 < /dev/null &

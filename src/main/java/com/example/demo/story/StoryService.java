@@ -137,15 +137,21 @@ public class StoryService {
 		} catch (DuplicateKeyException e) {
 			// 버튼을 두 번 눌러서 동시에 만든 경우: 먼저 저장된 것을 사용
 			StoryDTO first = storyDao.selectStory(lifeId);
-			first.setSources(evidence.loadSources(first.getSourceIds()));
-			return first;
+			if (first != null) {
+				first.setSources(evidence.loadSources(first.getSourceIds()));
+				return first;
+			}
 		}
 		StoryDTO created = storyDao.selectStory(lifeId);	// 만든 날짜까지 다시 읽기
+		if (created == null) {
+			dto.setSources(facts.sources);
+			return dto;
+		}
 		created.setSources(facts.sources);
 		return created;
 	}
 
-	private static final java.util.regex.Pattern CH_HEAD = java.util.regex.Pattern.compile("(?m)^#{1,3}\\s*(.+?)\\s*\\((\\d+)\\s*[~∼-]\\s*(\\d+)\\s*세\\)\\s*$");
+	private static final java.util.regex.Pattern CH_HEAD = java.util.regex.Pattern.compile("(?m)^#{1,3}\\s*(.+?)\\s*\\((\\d{1,3})\\s*[~∼-]\\s*(\\d{1,3})\\s*세\\)\\s*$");
 	private static final java.util.regex.Pattern YEAR = java.util.regex.Pattern.compile("(1[89]\\d\\d|20\\d\\d)년");
 	private static final java.util.regex.Pattern OWN_AGE = java.util.regex.Pattern.compile("(?<![\\d가-힣])(\\d{1,3})(?:세|살)(?:에|때|무렵|이 되|가 되|이던|이었던|였던|의 나이| 나이)");
 

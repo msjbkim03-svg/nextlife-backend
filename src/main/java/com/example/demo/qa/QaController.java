@@ -72,6 +72,9 @@ public class QaController {
 		if (question.length() > QaService.MAX_QUESTION_LENGTH) {
 			return ResponseEntity.badRequest().body("질문은 " + QaService.MAX_QUESTION_LENGTH + "자까지 쓸 수 있어요.");
 		}
+		if (engineService.hasBannedWord(question)) {
+			return ResponseEntity.badRequest().body("부적절한 표현이 들어 있어요. 내용을 다듬어 다시 물어봐 주세요.");
+		}
 		if (qaService.count(lifeId) >= QaService.MAX_QUESTIONS) {
 			return ResponseEntity.badRequest().body("이 인생에는 질문을 " + QaService.MAX_QUESTIONS + "개까지 할 수 있어요.");
 		}

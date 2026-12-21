@@ -8,7 +8,7 @@ import org.springframework.ai.chat.model.Generation;
 public class AiText {
 
 	public static String join(ChatResponse response) {
-		if (response == null) {
+		if (response == null || response.getResults() == null) {
 			return null;
 		}
 		StringBuilder sb = new StringBuilder();

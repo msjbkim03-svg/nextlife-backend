@@ -90,11 +90,16 @@ public class AiCaller {
 		}
 		List<CompletableFuture<String>> jobs = new ArrayList<>();
 		List<String> names = new ArrayList<>();
-		AiFail[] last = new AiFail[1];
+		java.util.concurrent.atomic.AtomicReference<AiFail> last = new java.util.concurrent.atomic.AtomicReference<>();
 		int next = 0;
 		long nextAt = 0; // 다음 모델을 부를 시각
 		while (System.currentTimeMillis() < end) {
 			long now = System.currentTimeMillis();
+			// API 키 오류(401/403)는 예비 모델을 불러도 동일하게 실패하므로 즉시 중단
+			AiFail curFail = last.get();
+			if (curFail != null && "KEY".equals(curFail.kind)) {
+				throw curFail;
+			}
 			// 부를 차례: 처음 · 앞 모델들이 다 실패했거나 hedgeMs 가 지났을 때
 			boolean allFailed = !jobs.isEmpty() && jobs.stream().allMatch(CompletableFuture::isCompletedExceptionally);
 			if (next < order.size() && (jobs.isEmpty() || allFailed || now >= nextAt)) {
@@ -127,8 +132,9 @@ public class AiCaller {
 				break;
 			}
 		}
-		if (last[0] != null && (jobs.stream().allMatch(CompletableFuture::isDone))) {
-			throw last[0];
+		AiFail finalFail = last.get();
+		if (finalFail != null && (jobs.stream().allMatch(CompletableFuture::isDone))) {
+			throw finalFail;
 		}
 		log.warn("[AI] 실패 TIMEOUT ({}ms, 부른 모델 {})", System.currentTimeMillis() - t0, names);
 		throw new AiFail("TIMEOUT", "AI 답이 너무 늦어요. 잠시 뒤 다시 해 주세요.", timeoutSec + "초 안에 답이 안 옴");
@@ -156,7 +162,7 @@ public class AiCaller {
 	}
 
 	// 모델 하나 부르기 (따로 도는 일): 답 글자, 실패하면 원인을 기록하고 AiFail 로 끝남
-	private CompletableFuture<String> start(String m, String system, String user, AiFail[] last) {
+	private CompletableFuture<String> start(String m, String system, String user, java.util.concurrent.atomic.AtomicReference<AiFail> last) {
 		long t0 = System.currentTimeMillis();
 		return CompletableFuture.supplyAsync(() -> {
 			try {
@@ -176,7 +182,7 @@ public class AiCaller {
 					fullUntil.put(m, System.currentTimeMillis() + SLOW_SKIP_MS);
 				}
 				log.warn("[AI] 실패 {} {} ({}ms): {}", m, f.kind, System.currentTimeMillis() - t0, f.detail);
-				last[0] = f;
+				last.set(f);
 				throw f;
 			}
 		}, POOL);

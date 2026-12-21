@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.example.demo.auth.AccessBlacklist;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
@@ -19,10 +20,12 @@ public class ActiveMemberValidator implements HandlerInterceptor {
 
 	private JwtUtil jwt;
 	private MemberDAO memberDAO;
+	private AccessBlacklist blacklist;
 
-	public ActiveMemberValidator(JwtUtil jwt, MemberDAO memberDAO) {
+	public ActiveMemberValidator(JwtUtil jwt, MemberDAO memberDAO, AccessBlacklist blacklist) {
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
+		this.blacklist = blacklist;
 	}
 
 	@Override
@@ -50,6 +53,12 @@ public class ActiveMemberValidator implements HandlerInterceptor {
 			pv = token.getClaim("pv").asString();
 		} catch (Exception e) {
 			return true;
+		}
+
+		// 3-1. 로그아웃한 토큰이면 401 (12/21)
+		if (blacklist.contains(authHeader.substring(7))) {
+			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+			return false;
 		}
 
 		// 4. DB에서 상태 확인 → 없거나 탈퇴했으면 401 (로그인 필요)

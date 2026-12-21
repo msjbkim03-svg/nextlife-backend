@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
@@ -115,7 +116,7 @@ public class RefreshTokenService {
 			String[] u = v.substring(6).split("\\|", -1);
 			try {
 				long rotatedAt = u.length > 1 ? Long.parseLong(u[1]) : 0L;
-				if (System.currentTimeMillis() - rotatedAt > reuseGraceMs) {
+				if (redisNow() - rotatedAt > reuseGraceMs) {
 					revokeAll(Integer.parseInt(u[0])); // 시간이 꽤 지난 옛 토큰 = 훔친 것으로 봄
 				}
 			} catch (NumberFormatException e) {
@@ -133,6 +134,22 @@ public class RefreshTokenService {
 			return new Owner(memberId, p[1].isEmpty() ? null : p[1], exp);
 		} catch (NumberFormatException e) {
 			return null;
+		}
+	}
+
+	// (12/21) 방금(유예 시간 안에) 다른 탭이 회전한 토큰인지
+	//   consume 이 null 을 줬을 때 컨트롤러가 이걸로 "탭 겹침"인지 확인 → 겹침이면 쿠키를 지우지 않음
+	//   (예전: 쿠키를 지워서 다른 탭이 방금 받은 새 쿠키까지 브라우저에서 사라짐)
+	public boolean justRotated(String token) {
+		if (token == null || token.isEmpty() || token.length() > 200) return false;
+		String u = redis.opsForValue().get(USED + hash(token));
+		if (u == null) return false;
+		String[] p = u.split("\\|", -1);
+		try {
+			long rotatedAt = p.length > 1 ? Long.parseLong(p[1]) : 0L;
+			return redisNow() - rotatedAt <= reuseGraceMs;
+		} catch (NumberFormatException e) {
+			return false;
 		}
 	}
 
@@ -162,6 +179,13 @@ public class RefreshTokenService {
 			redis.delete(hashes.stream().map(h -> KEY + h).toList());
 		}
 		redis.delete(mk);
+	}
+
+	// (12/21) Redis 서버 시각 (ms) — 회전 시각(rotatedAt)을 Redis TIME 으로 적으니 비교도 같은 시계로
+	//   서버(WAS)와 Redis 컴퓨터 시계가 어긋나도 10초 유예가 정확하게 맞음
+	private long redisNow() {
+		Long t = redis.execute((RedisCallback<Long>) c -> c.serverCommands().time());
+		return t != null ? t : System.currentTimeMillis();
 	}
 
 	public long refreshMs() {

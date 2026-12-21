@@ -44,6 +44,11 @@ public class MemberService {
 	//   login:fail:{아이디 소문자}  HASH  IP → 틀린 횟수, 15분 동안 안 틀리면 Redis 가 통째로 지움
 	private static final int MAX_LOGIN_FAIL = 5;
 	private static final int MAX_AUTH_PER_DAY = 10; // 한 이메일로 하루에 받을 수 있는 인증번호 수 (11/30)
+	// (12/21) 한 컴퓨터(IP)에서 아이디·비번 찾기 인증번호는 1시간에 10번까지
+	//   로그인 없이 쓰는 기능이라, 남의 이메일로 계속 요청해서 그 사람의 하루 10번을 다 써 버릴 수 있었음
+	//   send:ip:{IP} → 1시간 뒤 Redis 가 지움
+	private static final int MAX_SEND_PER_IP_HOUR = 10;
+	private static final String SEND_IP = "send:ip:";
 	private static final Duration FAIL_WINDOW = Duration.ofMinutes(15);
 	private static final String LOGIN_FAIL = "login:fail:";
 
@@ -51,6 +56,10 @@ public class MemberService {
 	// → 남이 내 로그인 토큰을 훔쳐도 비밀번호를 계속 넣어 보며 맞힐 수 없게
 	//   pw:fail:{회원번호}  틀린 횟수, 처음 틀린 때부터 15분 뒤 Redis 가 지움
 	private static final int MAX_PW_FAIL = 5;
+	// (12/21) 이메일: 도메인 각 칸에 하이픈 허용(mail.my-site.co.kr), 점 두 개 연속·끝 점은 안 됨
+	private static final String EMAIL_RE = "^[\\w.+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$";
+	// (12/21) 비밀번호: 영문·숫자·특수문자 포함 8~20자, 공백(띄어쓰기)은 안 됨
+	private static final String PW_RE = "^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9\\s])\\S{8,20}$";
 	private static final String PW_FAIL = "pw:fail:";
 	public static final String PW_LOCK_MSG = "비밀번호를 5번 틀려서 15분 동안 확인을 막았어요. 잠시 뒤 다시 해 주세요.";
 
@@ -97,18 +106,22 @@ public class MemberService {
 	}
 
 	// ===== 중복 확인 (true = 사용 가능) =====
+	// (12/21) 빈칸·공백만 넣으면 "사용 가능"이 아니라 false, 앞뒤 공백은 빼고 셈 (가입 때와 같은 기준)
 	public boolean isLoginIdAvailable(String loginId) {
-		return dao.countByLoginId(loginId) == 0;
+		if (loginId == null || loginId.isBlank()) return false;
+		return dao.countByLoginId(loginId.trim()) == 0;
 	}
 
 	public boolean isNicknameAvailable(String nickname) {
 		String clean = nickname == null ? null : nickname.trim();
-		if (clean == null || hasBannedWord(clean)) return false;
+		if (clean == null || clean.isEmpty() || hasBannedWord(clean)) return false;
 		return dao.countByNickname(clean) == 0;
 	}
 
 	public boolean isEmailAvailable(String email) {
-		return dao.countByEmail(cleanEmail(email)) == 0;
+		String clean = cleanEmail(email);
+		if (clean == null || clean.isEmpty()) return false;
+		return dao.countByEmail(clean) == 0;
 	}
 
 	// 이메일 정리: 앞뒤 공백 빼고 소문자로 (" ABC@b.com" 과 "abc@b.com" 을 같은 이메일로)
@@ -129,7 +142,7 @@ public class MemberService {
 			return "아이디는 영문·숫자 4~20자로 입력해 주세요.";
 		}
 		if (dto.getPassword() == null
-				|| !dto.getPassword().matches("^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,20}$")) {
+				|| !dto.getPassword().matches(PW_RE)) {
 			return "비밀번호는 영문·숫자·특수문자를 포함해 8~20자로 입력해 주세요.";
 		}
 		if (!dto.getPassword().equals(dto.getPasswordCheck())) {
@@ -141,7 +154,7 @@ public class MemberService {
 		if (hasBannedWord(dto.getNickname())) {
 			return "닉네임에 쓸 수 없는 말이 들어 있어요.";
 		}
-		if (dto.getEmail() == null || !dto.getEmail().matches("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")) {
+		if (dto.getEmail() == null || !dto.getEmail().matches(EMAIL_RE)) {
 			return "이메일 형식이 맞지 않아요.";
 		}
 		// 전화번호: 010-1234-5678 처럼 와도 숫자만 남겨서 검사·저장
@@ -221,8 +234,13 @@ public class MemberService {
 	// 이 컴퓨터(IP)에서 이 아이디로 로그인하려면 로봇 확인이 필요한지 (15분 안에 5번 이상 틀림)
 	public boolean needLoginCaptcha(String loginId, String ip) {
 		if (loginId == null || loginId.isBlank()) return false;
-		Object count = redis.opsForHash().get(loginKey(loginId), ipField(ip));
-		return count != null && Long.parseLong(count.toString()) >= MAX_LOGIN_FAIL;
+		try {
+			Object count = redis.opsForHash().get(loginKey(loginId), ipField(ip));
+			return count != null && Long.parseLong(count.toString()) >= MAX_LOGIN_FAIL;
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 로그인 틀린 횟수를 못 봤어요", e);
+			return false; // 확인을 못 하면 로봇 확인 없이 진행 (로그인은 되게)
+		}
 	}
 
 	// 로그인 로봇 확인 (회원가입과 같은 reCAPTCHA 검사)
@@ -232,27 +250,45 @@ public class MemberService {
 
 	// 틀린 횟수 +1, 15분 시계는 다시 처음부터 (15분 동안 안 틀리면 Redis 가 지움)
 	private void recordLoginFail(String key, String ip) {
-		redis.opsForHash().increment(key, ipField(ip), 1);
-		redis.expire(key, FAIL_WINDOW);
+		try {
+			redis.opsForHash().increment(key, ipField(ip), 1);
+			redis.expire(key, FAIL_WINDOW);
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 로그인 틀린 횟수를 못 셌어요", e);
+		}
 	}
 
 	// ----- 정보 수정·탈퇴의 현재 비밀번호 확인 횟수 -----
 
 	// 지금 막혀 있는지 (15분 안에 5번 틀림)
+	// (12/21) Redis 가 안 되면 횟수 제한만 건너뛰고 정보 수정·탈퇴는 그대로 (예전: 500)
 	public boolean isPasswordLocked(int memberId) {
-		String count = redis.opsForValue().get(PW_FAIL + memberId);
-		return count != null && Long.parseLong(count) >= MAX_PW_FAIL;
+		try {
+			String count = redis.opsForValue().get(PW_FAIL + memberId);
+			return count != null && Long.parseLong(count) >= MAX_PW_FAIL;
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 비밀번호 틀린 횟수를 못 봤어요", e);
+			return false;
+		}
 	}
 
 	private void recordPasswordFail(int memberId) {
-		Long count = redis.opsForValue().increment(PW_FAIL + memberId);
-		if (count != null && count == 1) {
-			redis.expire(PW_FAIL + memberId, FAIL_WINDOW); // 처음 틀린 때부터 15분
+		try {
+			Long count = redis.opsForValue().increment(PW_FAIL + memberId);
+			if (count != null && count == 1) {
+				redis.expire(PW_FAIL + memberId, FAIL_WINDOW); // 처음 틀린 때부터 15분
+			}
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 비밀번호 틀린 횟수를 못 셌어요", e);
 		}
 	}
 
 	private void clearPasswordFail(int memberId) {
-		redis.delete(PW_FAIL + memberId);
+		try {
+			redis.delete(PW_FAIL + memberId);
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 비밀번호 틀린 횟수를 못 지웠어요", e);
+		}
 	}
 
 	// ===== 로그인 (M02) =====
@@ -275,7 +311,7 @@ public class MemberService {
 		}
 
 		// 2. 탈퇴한 회원은 로그인 불가
-		if ("WITHDRAWN".equals(member.getStatus())) {
+		if (!"ACTIVE".equals(member.getStatus())) { // (12/21) 탈퇴뿐 아니라 ACTIVE 가 아니면 모두
 			recordLoginFail(key, ip);
 			return null;
 		}
@@ -286,7 +322,11 @@ public class MemberService {
 			return null;
 		}
 
-		redis.opsForHash().delete(key, ipField(ip)); // 맞혔으면 이 컴퓨터의 틀린 횟수 지우기
+		try {
+			redis.opsForHash().delete(key, ipField(ip)); // 맞혔으면 이 컴퓨터의 틀린 횟수 지우기
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 로그인 틀린 횟수를 못 지웠어요", e);
+		}
 		return member;
 	}
 
@@ -336,6 +376,7 @@ public class MemberService {
 			if (!"true".equalsIgnoreCase(emailVerified)) return null;
 
 			String email = cleanEmail((String) res.get("email"));
+			if (res.get("sub") == null || res.get("email") == null) return null; // (12/21) 없으면 "null" 글자가 되던 것 막기
 			String sub = String.valueOf(res.get("sub"));
 			String name = res.get("name") != null ? String.valueOf(res.get("name")).replaceAll("\\s+", "") : "";
 			if (name.length() > 10) {
@@ -473,7 +514,7 @@ public class MemberService {
 
 		// 1. DB 에서 지금 내 정보 꺼내기 (비밀번호 비교용)
 		MemberDTO me = dao.selectById(memberId);
-		if (me == null || "WITHDRAWN".equals(me.getStatus())) return "회원 정보를 찾을 수 없어요.";
+		if (me == null || !"ACTIVE".equals(me.getStatus())) return "회원 정보를 찾을 수 없어요.";
 
 		boolean isGoogle = me.getLoginId() != null && me.getLoginId().startsWith("g_");
 
@@ -499,7 +540,7 @@ public class MemberService {
 		if (hasBannedWord(dto.getNickname())) {
 			return "닉네임에 쓸 수 없는 말이 들어 있어요.";
 		}
-		if (dto.getEmail() == null || !dto.getEmail().matches("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")) {
+		if (dto.getEmail() == null || !dto.getEmail().matches(EMAIL_RE)) {
 			return "이메일 형식이 맞지 않아요.";
 		}
 		// 전화번호 (회원가입과 같은 규칙, 숫자만 남겨서 저장)
@@ -518,7 +559,7 @@ public class MemberService {
 		if (newPw == null || newPw.isBlank()) {
 			dto.setNewPassword(null);
 		} else {
-			if (!newPw.matches("^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,20}$")) {
+			if (!newPw.matches(PW_RE)) {
 				return "새 비밀번호는 영문·숫자·특수문자를 포함해 8~20자로 입력해 주세요.";
 			}
 			if (!newPw.equals(dto.getNewPasswordCheck())) {
@@ -546,7 +587,7 @@ public class MemberService {
 	@Transactional // 탈퇴 + 진행 중 인생 포기를 한 묶음으로
 	public boolean withdraw(int memberId, String password, String googleCredential) {
 		MemberDTO me = dao.selectById(memberId);
-		if (me == null || "WITHDRAWN".equals(me.getStatus())) return false;
+		if (me == null || !"ACTIVE".equals(me.getStatus())) return false;
 		if (isGoogleAccount(me)) {
 			Map<String, Object> gInfo = verifyGoogleToken(googleCredential);
 			if (gInfo == null) return false;
@@ -570,7 +611,7 @@ public class MemberService {
 	// ===== 인증번호 보내기 (M09) =====
 	// 문제가 있으면 오류 문구를, 성공하면 null 을 돌려준다
 	// ※ 가입된 이메일이든 아니든 겉으로는 똑같이 "성공"처럼 보이게 함 (가입 여부를 알 수 없게)
-	public String sendCode(MemberFindDTO dto) {
+	public String sendCode(MemberFindDTO dto, String ip) {
 		dto.setEmail(cleanEmail(dto.getEmail()));
 		if (dto.getLoginId() != null) dto.setLoginId(dto.getLoginId().trim());
 
@@ -579,7 +620,7 @@ public class MemberService {
 		if (!"FIND_ID".equals(purpose) && !"RESET_PW".equals(purpose)) {
 			return "잘못된 요청이에요.";
 		}
-		if (dto.getEmail() == null || !dto.getEmail().matches("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")) {
+		if (dto.getEmail() == null || !dto.getEmail().matches(EMAIL_RE)) {
 			return "이메일 형식이 맞지 않아요.";
 		}
 		if ("RESET_PW".equals(purpose) && (dto.getLoginId() == null || dto.getLoginId().isBlank())) {
@@ -597,6 +638,11 @@ public class MemberService {
 		//      회원이 아니어도 똑같이 세니까 이 문구로 가입 여부는 알 수 없음
 		if (dao.countTodayAuth(dto.getEmail()) >= MAX_AUTH_PER_DAY) {
 			return "오늘은 인증번호를 더 받을 수 없어요. 내일 다시 시도해 주세요.";
+		}
+
+		// 2-2. 한 컴퓨터(IP)에서 1시간에 10번까지 (회원이 아니어도 똑같이 셈 → 가입 여부는 알 수 없음)
+		if (!allowSendFromIp(ip)) {
+			return "인증번호를 너무 자주 요청했어요. 1시간 뒤 다시 시도해 주세요.";
 		}
 
 		// 3. 6자리 랜덤 숫자 만들기 (000123 처럼 앞이 0이어도 6자리)
@@ -626,6 +672,19 @@ public class MemberService {
 			});
 		}
 		return null;
+	}
+
+	// 이 IP 가 1시간 안에 10번을 안 넘었으면 true (세면서 확인), Redis 가 안 되면 막지 않음
+	private boolean allowSendFromIp(String ip) {
+		String key = SEND_IP + (ip == null ? "" : ip);
+		try {
+			Long count = redis.opsForValue().increment(key);
+			if (count != null && count == 1) redis.expire(key, Duration.ofHours(1));
+			return count == null || count <= MAX_SEND_PER_IP_HOUR;
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 인증번호 요청 횟수를 못 셌어요", e);
+			return true;
+		}
 	}
 
 	// 인증번호 정리: 메일에서 "1 2 3 4 5 6" 을 복사·붙여넣기 해도 공백을 제거해 비교
@@ -706,7 +765,7 @@ public class MemberService {
 
 		// 1. 새 비밀번호 검사 (먼저 검사해야 형식 실수로 인증번호가 헛되이 쓰이지 않음)
 		String newPw = dto.getNewPassword();
-		if (newPw == null || !newPw.matches("^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,20}$")) {
+		if (newPw == null || !newPw.matches(PW_RE)) {
 			return "비밀번호는 영문·숫자·특수문자를 포함해 8~20자로 입력해 주세요.";
 		}
 		if (!newPw.equals(dto.getNewPasswordCheck())) {
@@ -728,8 +787,13 @@ public class MemberService {
 
 		// 4. BCrypt 로 바꿔서 저장 + 이 아이디의 틀린 횟수 지우기 (어느 IP 것이든 모두)
 		dao.updatePassword(member.getMemberId(), encoder.encode(newPw));
-		redis.delete(loginKey(member.getLoginId()));
-		clearPasswordFail(member.getMemberId()); // 이메일로 본인 확인했으니 정보 수정 막힘도 풀어 줌
+		// (12/21) Redis 가 안 돼도 비밀번호 변경은 그대로 (예전: 500 + 변경 취소)
+		try {
+			redis.delete(loginKey(member.getLoginId()));
+			clearPasswordFail(member.getMemberId()); // 이메일로 본인 확인했으니 정보 수정 막힘도 풀어 줌
+		} catch (Exception e) {
+			log.warn("Redis 가 안 돼서 틀린 횟수를 못 지웠어요", e);
+		}
 		return null;
 	}
 
@@ -739,13 +803,13 @@ public class MemberService {
 		newEmail = cleanEmail(newEmail);
 
 		// 1. 형식 검사
-		if (newEmail == null || !newEmail.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")) {
+		if (newEmail == null || !newEmail.matches(EMAIL_RE)) {
 			return "이메일 형식이 맞지 않아요.";
 		}
 
 		// 2. 지금 이메일과 같으면 인증할 필요 없음
 		MemberDTO me = dao.selectById(memberId);
-		if (me == null || "WITHDRAWN".equals(me.getStatus())) return "회원 정보를 찾을 수 없어요.";
+		if (me == null || !"ACTIVE".equals(me.getStatus())) return "회원 정보를 찾을 수 없어요.";
 		// 구글 연동 계정은 구글 이메일을 그대로 써서 바꿀 수 없음 → 인증 메일도 보내지 않음 (11/30)
 		if (isGoogleAccount(me)) return "Google 소셜 로그인 계정은 이메일을 바꿀 수 없어요.";
 		if (newEmail.equalsIgnoreCase(me.getEmail())) return "지금 쓰는 이메일이에요.";

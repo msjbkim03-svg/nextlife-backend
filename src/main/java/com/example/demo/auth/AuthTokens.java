@@ -49,10 +49,16 @@ public class AuthTokens {
 	public Login login(MemberDTO member, HttpServletResponse response) {
 		String pv = JwtUtil.passwordVersion(member.getPassword());
 		String access = jwt.createToken(String.valueOf(member.getMemberId()), member.getMemberRole(), pv);
-		RefreshTokenService.Issued rt = refresh.issue(member.getMemberId(), pv);
-		setCookie(response, rt);
 		online.touch(member.getMemberId()); // 로그인하자마자 온라인 (일반·구글 로그인·구글 가입 모두 여기를 지남)
-		return new Login(access, rt.expiresAt());
+		try {
+			RefreshTokenService.Issued rt = refresh.issue(member.getMemberId(), pv);
+			setCookie(response, rt);
+			return new Login(access, rt.expiresAt());
+		} catch (Exception e) {
+			// (12/21) Redis 가 안 되면 Refresh 토큰 없이 Access 토큰만 줌 (예전: 로그인 500)
+			// → 30분 동안은 쓸 수 있고, 그다음엔 다시 로그인
+			return new Login(access, jwt.verifyToken(access).getExpiresAt().getTime());
+		}
 	}
 
 	public void setCookie(HttpServletResponse response, RefreshTokenService.Issued rt) {

@@ -129,7 +129,7 @@ public class ChatPresenceStore {
 
 	// 새로 저장 (나라·회원·창이 바뀌었으면 모음(SET)도 같이 옮김)
 	public void create(String gid, ChatPlayerDTO p, ChatPlayerDTO old) {
-		redis.execute(SAVE, List.of(S + gid), args('c', p));
+		redis.execute(SAVE, List.of(S + gid), (Object[]) args('c', p));
 		if (old != null && old.getCountryCode() != null && !old.getCountryCode().equals(p.getCountryCode())) {
 			redis.opsForSet().remove(C + old.getCountryCode(), gid);
 		}
@@ -144,7 +144,7 @@ public class ChatPresenceStore {
 
 	// 있을 때만 고쳐 씀 (없으면 false = 그사이 다른 곳에서 빠짐)
 	public boolean update(String gid, ChatPlayerDTO p) {
-		Long ok = redis.execute(SAVE, List.of(S + gid), args('u', p));
+		Long ok = redis.execute(SAVE, List.of(S + gid), (Object[]) args('u', p));
 		if (ok == null || ok == 0) return false;
 		index(gid, p);
 		return true;

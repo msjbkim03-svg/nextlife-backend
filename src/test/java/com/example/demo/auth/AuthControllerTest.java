@@ -34,6 +34,7 @@ class AuthControllerTest {
 	AuthTokens tokens;
 	MemberDAO memberDAO;
 	MemberDTO member;
+	AccessBlacklist blacklist;
 
 	@BeforeEach
 	void setUp() {
@@ -41,6 +42,7 @@ class AuthControllerTest {
 		jwt = new JwtUtil(1_800_000L, "test-secret-for-junit-only-0123456789");
 		RefreshTokenService rts = new RefreshTokenService(t.redis, 14L * 24 * 3600 * 1000, 0L);
 		tokens = new AuthTokens(jwt, rts, true, "Lax", new OnlineTracker(t.redis));
+		blacklist = new AccessBlacklist(t.redis, jwt);
 		memberDAO = mock(MemberDAO.class);
 		member = new MemberDTO();
 		member.setMemberId(42);
@@ -49,7 +51,7 @@ class AuthControllerTest {
 		member.setStatus("ACTIVE");
 		member.setPassword("$2a$10$hash-v1");
 		when(memberDAO.selectById(anyInt())).thenAnswer(inv -> (int) inv.getArgument(0) == 42 ? member : null);
-		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis))).build();
+		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis), blacklist)).build();
 	}
 
 	@AfterEach
@@ -139,5 +141,48 @@ class AuthControllerTest {
 				.andReturn();
 		assertThat(r.getResponse().getHeader("Set-Cookie")).contains("Max-Age=0");
 		mvc.perform(post("/api/auth/refresh").cookie(new Cookie("rt", a))).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void 로그아웃할_때_보낸_Access_토큰은_명단에_올라간다() throws Exception {
+		MockHttpServletResponse resp = new MockHttpServletResponse();
+		AuthTokens.Login login = tokens.login(member, resp);
+		String rt = cookieValue(resp.getHeader("Set-Cookie"));
+		String access = login.accessToken();
+		assertThat(blacklist.contains(access)).isFalse();
+		mvc.perform(post("/api/auth/logout").cookie(new Cookie("rt", rt)).header("Authorization", "Bearer " + access))
+				.andExpect(status().isOk());
+		assertThat(blacklist.contains(access)).isTrue();
+		Long ttl = t.redis.getExpire("auth:bl:" + RefreshTokenService.hash(access));
+		assertThat(ttl).isBetween(1L, 1800L); // 토큰이 원래 끝나는 시각까지만
+	}
+
+	@Test
+	void 탭_두개가_거의_동시에_새로받으면_늦은_쪽은_409_이고_쿠키를_지우지_않는다() throws Exception {
+		RefreshTokenService graceRts = new RefreshTokenService(t.redis, 14L * 24 * 3600 * 1000, 10_000L);
+		AuthTokens graceTokens = new AuthTokens(jwt, graceRts, true, "Lax", new OnlineTracker(t.redis));
+		MockMvc graceMvc = MockMvcBuilders.standaloneSetup(
+				new AuthController(graceRts, graceTokens, jwt, memberDAO, new OnlineTracker(t.redis), blacklist)).build();
+		MockHttpServletResponse resp = new MockHttpServletResponse();
+		graceTokens.login(member, resp);
+		String rt1 = cookieValue(resp.getHeader("Set-Cookie"));
+
+		MvcResult first = graceMvc.perform(post("/api/auth/refresh").cookie(new Cookie("rt", rt1)))
+				.andExpect(status().isOk()).andReturn();
+		String rt2 = cookieValue(first.getResponse().getHeader("Set-Cookie"));
+
+		MvcResult late = graceMvc.perform(post("/api/auth/refresh").cookie(new Cookie("rt", rt1)))
+				.andExpect(status().isConflict()).andReturn();
+		assertThat(late.getResponse().getHeader("Set-Cookie")).isNull(); // 쿠키 안 지움
+		graceMvc.perform(post("/api/auth/refresh").cookie(new Cookie("rt", rt2))).andExpect(status().isOk());
+	}
+
+	@Test
+	void 쿠키가_없어도_토큰을_보내면_로그아웃때_오프라인이_된다() throws Exception {
+		AuthTokens.Login login = tokens.login(member, new MockHttpServletResponse());
+		assertThat(t.redis.hasKey("online:42")).isTrue();
+		mvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + login.accessToken()))
+				.andExpect(status().isOk());
+		assertThat(t.redis.hasKey("online:42")).isFalse();
 	}
 }

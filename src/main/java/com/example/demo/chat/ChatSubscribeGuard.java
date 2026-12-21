@@ -7,7 +7,7 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.stereotype.Component;
 
-// 채팅방 "듣기(구독)" 문지기
+// 채팅방 "듣기(구독)"·"보내기(SEND)" 문지기
 // → /topic/chat/{나라} (… /players, /move) 는 지금 그 나라에서 살고 있는 사람만 들을 수 있음
 // → /topic/memorial/{인생 번호} 는 인생 전시회 꽃 알림이라 누구나 들을 수 있음 (로그인 안 해도 됨)
 // → 듣기 허락이 안 되면 null 을 돌려줘서 구독을 조용히 버림 (연결은 그대로)
@@ -23,6 +23,14 @@ public class ChatSubscribeGuard implements ChannelInterceptor {
 	@Override
 	public Message<?> preSend(Message<?> message, MessageChannel channel) {
 		StompHeaderAccessor acc = StompHeaderAccessor.wrap(message);
+
+		// (12/21) 보내기(SEND)는 /app/… 주소만 허락
+		//   /topic/… 으로 직접 보내면 서버 검사(로그인·3초·금칙어)를 안 거치고 그 방 사람 모두에게 그대로 퍼짐
+		//   → 남의 닉네임으로 가짜 말·가짜 명단·가짜 꽃 알림을 뿌릴 수 있었음
+		if (StompCommand.SEND.equals(acc.getCommand())) {
+			String sendDest = acc.getDestination();
+			return sendDest != null && sendDest.startsWith("/app/") ? message : null;
+		}
 		if (!StompCommand.SUBSCRIBE.equals(acc.getCommand())) return message;
 
 		String dest = acc.getDestination();

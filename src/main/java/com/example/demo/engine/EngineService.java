@@ -5165,7 +5165,7 @@ public class EngineService {
 		String sex = "M".equals(life.getGender()) ? "여성" : "남성";
 		double rate = SPOUSE_RATE.getOrDefault(c.job, 1.0)
 				* (0.85 + new java.util.SplittableRandom(life.getLifeId() * 31L + 7 + engState(life).candK * 13L).nextDouble() * 0.3);
-		String job = sa < 20 ? "학생" // 스무 살 전이면 학생 (18세 상대가 '집안일'로 나왔음)
+		String job = sa < 18 ? "학생" // 18세 전이면 학생 (12/21: 19세를 '학생'으로 소개하고 같은 해 결혼 소개엔 '사무원'으로 나왔음)
 				: rate > 0 ? c.job + " (월 소득 약 " + won(life, jobPay(gdpOf(stat), rate, life.getCurrentCountry(), stat) / 12) + ")" : "집안일";
 		String t = (proposal ? "청혼한 사람은 " : "만난 사람은 ") + c.name + ", " + sa + "세 " + c.persona + " " + sex + ". 하는 일: " + job
 				+ ". 집안 형편: " + SPOON[c.q] + ".";
@@ -8150,7 +8150,10 @@ public class EngineService {
 			life.setIncomeRate(life.getIncomeRate() * up);
 			JobDTO cur = life.getJobId() == null ? null : findJob(life.getJobId());
 			// 11/26 최종 점검: '직장을 옮겼다. 하는 일은 ○○ 그대로다'가 이직을 안 한 것처럼 읽혀서, 옮긴 것·같은 일·오른 벌이를 함께
-			text = (ownWork(life) ? "더 목이 좋은 자리로 옮겨 새로 시작했다." : "조건이 더 나은 곳으로 옮겨 새 명함을 받았다.") // 노점상에게 '새 명함'이 어색
+			// 노점상에게 '새 명함'이 어색 / 12/21: 농장 일꾼·가사도우미도 '새 명함'
+			text = (ownWork(life) ? "더 목이 좋은 자리로 옮겨 새로 시작했다."
+					: fieldWork(life) ? "조건이 더 나은 일터로 옮겼다."
+					: "조건이 더 나은 곳으로 옮겨 새 명함을 받았다.")
 					+ (cur != null ? " " + cur.getJobName() + " 일은 그대로 이어 가고," : "")
 					+ " 벌이는 " + Math.round((up - 1) * 100) + "%쯤 늘었다.";
 		} else if ("JOBCHANGE_STAY".equals(o.act) && life.getIncomeRate() != null) {

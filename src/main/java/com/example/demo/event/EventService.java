@@ -511,6 +511,10 @@ public class EventService {
 			// (12/21 점검: 47세·49세에 '사내 표창식' 두 번)
 			if (e.getEventId() != null && e.getEventId().startsWith("LE_SUCCESS_") && hadRecently(e.getEventId(), recentExps, age))
 				continue;
+			// 이미 아이가 있으면 '우리도 아이를 키워 볼 때가 된 걸까'(자녀 계획)는 묻지 않음
+			// (12/21 점검: 첫아이가 태어난 해에 자녀 계획 이야기가 나왔음)
+			if (e.getEventId() != null && e.getEventId().startsWith("LE_CHILD_PLAN") && life.getChildCount() > 0)
+				continue;
 			if ("Y".equals(e.getIsChoice())) {
 				if (hasChoice || askedRecently(e.getEventId(), recentExps, age))
 					continue; // 이미 선택 이벤트가 있거나, 최소 간격이 안 지난 이벤트면 건너뜀

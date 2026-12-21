@@ -27,6 +27,7 @@ import com.example.demo.auth.AccessBlacklist;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 // 채팅 상태가 Redis 로 옮겨졌는지 "서버 2대(A, B)"를 흉내 내서 확인
 // A, B 는 서로 다른 ChatService · ChatPresenceStore(서버id) 지만 같은 Redis 를 씀
@@ -60,8 +61,8 @@ class ChatRedisTest {
 		storeA = new ChatPresenceStore(t.redis, "nodeA", false);
 		storeB = new ChatPresenceStore(t.redis, "nodeB", false);
 		AccessBlacklist bl = new AccessBlacklist(t.redis, jwt);
-		a = new ChatService(dao, jwt, memberDAO, storeA, bl);
-		b = new ChatService(dao, jwt, memberDAO, storeB, bl);
+		a = new ChatService(dao, jwt, memberDAO, storeA, bl, mock(SanctionService.class));
+		b = new ChatService(dao, jwt, memberDAO, storeB, bl, mock(SanctionService.class));
 	}
 
 	@AfterEach

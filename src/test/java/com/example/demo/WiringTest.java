@@ -11,6 +11,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import com.example.demo.auth.AccessBlacklist;
+import com.example.demo.report.SanctionService;
 import com.example.demo.auth.AuthController;
 import com.example.demo.auth.AuthTokens;
 import com.example.demo.auth.RefreshTokenService;
@@ -37,6 +38,7 @@ class WiringTest {
 			ctx.registerBean(SimpMessagingTemplate.class, () -> mock(SimpMessagingTemplate.class));
 			ctx.registerBean(MemberDAO.class, () -> mock(MemberDAO.class));
 			ctx.registerBean(ChatDAO.class, () -> mock(ChatDAO.class));
+			ctx.registerBean(SanctionService.class, () -> mock(SanctionService.class)); // 신고·정지 (DB 없이 '정지 아님')
 			ctx.register(JwtUtil.class, OnlineTracker.class, RefreshTokenService.class, AccessBlacklist.class, AuthTokens.class, AuthController.class,
 					ChatPresenceStore.class, ChatBroadcaster.class, ChatRedisConfig.class, ChatService.class);
 			ctx.refresh();

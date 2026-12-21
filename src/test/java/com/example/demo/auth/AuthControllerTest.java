@@ -22,6 +22,7 @@ import com.example.demo.commons.JwtUtil;
 import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.Cookie;
 
@@ -51,7 +52,8 @@ class AuthControllerTest {
 		member.setStatus("ACTIVE");
 		member.setPassword("$2a$10$hash-v1");
 		when(memberDAO.selectById(anyInt())).thenAnswer(inv -> (int) inv.getArgument(0) == 42 ? member : null);
-		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis), blacklist)).build();
+		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis),
+				blacklist, mock(SanctionService.class))).build();
 	}
 
 	@AfterEach
@@ -162,7 +164,8 @@ class AuthControllerTest {
 		RefreshTokenService graceRts = new RefreshTokenService(t.redis, 14L * 24 * 3600 * 1000, 10_000L);
 		AuthTokens graceTokens = new AuthTokens(jwt, graceRts, true, "Lax", new OnlineTracker(t.redis));
 		MockMvc graceMvc = MockMvcBuilders.standaloneSetup(
-				new AuthController(graceRts, graceTokens, jwt, memberDAO, new OnlineTracker(t.redis), blacklist)).build();
+				new AuthController(graceRts, graceTokens, jwt, memberDAO, new OnlineTracker(t.redis), blacklist,
+						mock(SanctionService.class))).build();
 		MockHttpServletResponse resp = new MockHttpServletResponse();
 		graceTokens.login(member, resp);
 		String rt1 = cookieValue(resp.getHeader("Set-Cookie"));

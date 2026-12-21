@@ -19,6 +19,7 @@ import com.example.demo.auth.AuthTokens;
 import com.example.demo.auth.RefreshTokenService;
 import com.example.demo.chat.ChatKicker;
 import com.example.demo.commons.OnlineTracker;
+import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,14 +33,25 @@ public class MemberController {
 	private RefreshTokenService refresh;
 	private OnlineTracker online;
 	private ChatKicker chatKicker;
+	private SanctionService sanctionService;
 
 	public MemberController(MemberService service, AuthTokens authTokens, RefreshTokenService refresh,
-			OnlineTracker online, ChatKicker chatKicker) {
+			OnlineTracker online, ChatKicker chatKicker, SanctionService sanctionService) {
 		this.service = service;
 		this.authTokens = authTokens;
 		this.refresh = refresh;
 		this.online = online;
 		this.chatKicker = chatKicker;
+		this.sanctionService = sanctionService;
+	}
+
+	// 활동 정지된 회원이면 403 안내 (아니면 null) → 로그인 · 구글 로그인이 같이 씀
+	private ResponseEntity<Map<String, Object>> playBanned(MemberDTO member) {
+		String until = sanctionService.playBanUntil(member.getMemberId());
+		if (until == null) return null;
+		return ResponseEntity.status(403).body(Map.of(
+				"message", "활동이 정지된 계정이에요. (" + SanctionService.untilText(until) + ")",
+				"banned", true));
 	}
 
 	// 회원가입 (M01)  POST /api/members
@@ -107,6 +119,10 @@ public class MemberController {
 					"captchaRequired", needCaptcha));
 		}
 
+		// 활동 정지 중이면 로그인 불가 (비밀번호는 맞았으니 정지 기간을 알려 줌)
+		ResponseEntity<Map<String, Object>> banned = playBanned(member);
+		if (banned != null) return banned;
+
 		// 이 브라우저에서 비회원으로 하던 인생이 있으면 회원 인생으로 전환
 		boolean converted = service.convertGuestLife(member.getMemberId(), dto.getGuestToken());
 
@@ -160,6 +176,10 @@ public class MemberController {
 			return ResponseEntity.status(409)
 					.body(Map.of("message", "이미 일반 회원가입으로 등록된 이메일이에요. 아이디와 비밀번호로 로그인해 주세요."));
 		}
+
+		// 활동 정지 중이면 로그인 불가
+		ResponseEntity<Map<String, Object>> banned = playBanned(member);
+		if (banned != null) return banned;
 
 		// 이미 가입된 구글 회원 → 일반 로그인과 동일하게 비회원 인생 전환 + JWT 발급
 		boolean converted = service.convertGuestLife(member.getMemberId(), guestToken);

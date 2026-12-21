@@ -26,7 +26,20 @@
 				       m.MEMBER_ROLE, m.POINT, m.STATUS,
 				       TO_CHAR(m.JOIN_DATE, 'YYYY-MM-DD') AS JOIN_DATE,
 				       (SELECT COUNT(*) FROM LIFE l
-				         WHERE l.MEMBER_ID = m.MEMBER_ID AND l.STATUS = 'ENDED') AS LIFE_COUNT
+				         WHERE l.MEMBER_ID = m.MEMBER_ID AND l.STATUS = 'ENDED') AS LIFE_COUNT,
+				       <!-- 지금 걸려 있는 정지 (없으면 NULL, 영구면 '영구') → chatBan · playBan -->
+				       (SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+				                    WHEN COUNT(*) &gt; COUNT(s.END_AT) THEN '영구'
+				                    ELSE TO_CHAR(FROM_TZ(CAST(MAX(s.END_AT) AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZR')) AT TIME ZONE '+09:00', 'YYYY-MM-DD HH24:MI') END
+				          FROM MEMBER_SANCTION s
+				         WHERE s.MEMBER_ID = m.MEMBER_ID AND s.SANCTION_TYPE = 'CHAT'
+				           AND s.RELEASED_AT IS NULL AND (s.END_AT IS NULL OR s.END_AT &gt; SYSDATE)) AS CHAT_BAN,
+				       (SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+				                    WHEN COUNT(*) &gt; COUNT(s.END_AT) THEN '영구'
+				                    ELSE TO_CHAR(FROM_TZ(CAST(MAX(s.END_AT) AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZR')) AT TIME ZONE '+09:00', 'YYYY-MM-DD HH24:MI') END
+				          FROM MEMBER_SANCTION s
+				         WHERE s.MEMBER_ID = m.MEMBER_ID AND s.SANCTION_TYPE = 'PLAY'
+				           AND s.RELEASED_AT IS NULL AND (s.END_AT IS NULL OR s.END_AT &gt; SYSDATE)) AS PLAY_BAN
 				FROM MEMBER m
 				<include refid="searchWhere"/>
 				ORDER BY m.MEMBER_ID DESC

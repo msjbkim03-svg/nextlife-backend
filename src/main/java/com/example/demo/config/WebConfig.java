@@ -31,7 +31,8 @@ public class WebConfig implements WebMvcConfigurer {
 				.addPathPatterns("/api/members/**", "/api/quests/**", // 퀘스트(C01)도 회원만
 						"/api/admin/**", // 관리자 주소 (관리자 확인은 AdminValidator)
 						"/api/memorials/*/open", "/api/memorials/*/candle", // 추모관(B01) 열기·촛불·방명록
-						"/api/memorials/*/comments", "/api/memorials/comments/**")
+						"/api/memorials/*/comments", "/api/memorials/comments/**",
+						"/api/reports", "/api/reports/**") // 플레이 중 신고(R01)도 회원만
 				// 로그인 없이 써야 하는 주소는 빼기
 				.excludePathPatterns("/api/members", // 회원가입
 						"/api/members/login", // 로그인

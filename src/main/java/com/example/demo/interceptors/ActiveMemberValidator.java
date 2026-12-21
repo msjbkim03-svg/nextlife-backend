@@ -7,6 +7,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,10 +20,12 @@ public class ActiveMemberValidator implements HandlerInterceptor {
 
 	private JwtUtil jwt;
 	private MemberDAO memberDAO;
+	private SanctionService sanctionService;
 
-	public ActiveMemberValidator(JwtUtil jwt, MemberDAO memberDAO) {
+	public ActiveMemberValidator(JwtUtil jwt, MemberDAO memberDAO, SanctionService sanctionService) {
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
+		this.sanctionService = sanctionService;
 	}
 
 	@Override
@@ -65,7 +68,14 @@ public class ActiveMemberValidator implements HandlerInterceptor {
 		    return false;
 		}
 
-		// 6. (예전의 New-Token 자동 연장은 없앰)
+		// 6. 활동 정지 중이면 401 → 화면은 토큰 새로 받기도 실패(AuthController 에서 막음)해서 로그아웃
+		//    다시 로그인하면 로그인 화면에 정지 기간 안내가 뜸
+		if (sanctionService.playBanUntil(memberId) != null) {
+			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+			return false;
+		}
+
+		// 7. (예전의 New-Token 자동 연장은 없앰)
 		//    Access 토큰은 30분짜리이고, 만료되면 화면이 /api/auth/refresh 로 HttpOnly 쿠키의 Refresh 토큰을 보내 새로 받음
 		return true;
 	}

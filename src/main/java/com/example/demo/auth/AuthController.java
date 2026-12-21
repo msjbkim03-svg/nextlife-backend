@@ -12,6 +12,7 @@ import com.example.demo.commons.JwtUtil;
 import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,14 +29,16 @@ public class AuthController {
 	private final JwtUtil jwt;
 	private final MemberDAO memberDAO;
 	private final OnlineTracker online;
+	private final SanctionService sanctionService;
 
 	public AuthController(RefreshTokenService refresh, AuthTokens tokens, JwtUtil jwt, MemberDAO memberDAO,
-			OnlineTracker online) {
+			OnlineTracker online, SanctionService sanctionService) {
 		this.refresh = refresh;
 		this.tokens = tokens;
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
 		this.online = online;
+		this.sanctionService = sanctionService;
 	}
 
 	// POST /api/auth/refresh
@@ -51,6 +54,11 @@ public class AuthController {
 
 		MemberDTO member = memberDAO.selectById(owner.memberId());
 		if (member == null || !"ACTIVE".equals(member.getStatus())) {
+			return fail(response);
+		}
+		// 활동 정지 중이면 새 토큰을 주지 않음 (로그아웃 처리)
+		if (sanctionService.playBanUntil(member.getMemberId()) != null) {
+			refresh.revokeAll(member.getMemberId());
 			return fail(response);
 		}
 		String pv = JwtUtil.passwordVersion(member.getPassword());

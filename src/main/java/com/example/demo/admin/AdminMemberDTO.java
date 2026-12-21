@@ -14,6 +14,8 @@ public class AdminMemberDTO {
 	private String joinDate;     // SQL 에서 'YYYY-MM-DD' 글자로 바꿔서 받음
 	private int lifeCount;       // 끝난 인생 수
 	private boolean online;      // 지금 접속 중 (DB 가 아니라 Redis 에서 채움)
+	private String chatBan;      // 채팅 정지 끝나는 때 (없으면 null, '영구' 또는 'YYYY-MM-DD HH24:MI')
+	private String playBan;      // 활동 정지 끝나는 때 (형식은 chatBan 과 같음)
 
 	public int getMemberId() {
 		return memberId;
@@ -101,5 +103,21 @@ public class AdminMemberDTO {
 
 	public void setOnline(boolean online) {
 		this.online = online;
+	}
+
+	public String getChatBan() {
+		return chatBan;
+	}
+
+	public void setChatBan(String chatBan) {
+		this.chatBan = chatBan;
+	}
+
+	public String getPlayBan() {
+		return playBan;
+	}
+
+	public void setPlayBan(String playBan) {
+		this.playBan = playBan;
 	}
 }

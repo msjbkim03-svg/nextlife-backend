@@ -16,6 +16,7 @@ import com.auth0.jwt.interfaces.DecodedJWT;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 // 마을 채팅 (C15) · 같은 나라 접속자 (C14)
 // v3: 접속자 명단 · 번호표 · 3초 제한 · 구독 확인 기억을 서버 메모리 → Redis(ChatPresenceStore)로 옮김
@@ -34,6 +35,7 @@ public class ChatService {
 	private JwtUtil jwt;
 	private MemberDAO memberDAO;
 	private ChatPresenceStore store;
+	private SanctionService sanctionService; // 채팅 정지 · 활동 정지 확인
 	// 같은 웹소켓 연결의 join · move · leave 가 동시에 처리돼도 꼬이지 않게 연결마다 자물쇠
 	// (한 연결은 항상 한 서버에만 붙어 있어서 이 서버 안의 자물쇠로 충분)
 	private Map<String, Object> locks = new ConcurrentHashMap<>();
@@ -54,11 +56,13 @@ public class ChatService {
 		public boolean isPlaceChanged() { return placeChanged; }
 	}
 
-	public ChatService(ChatDAO dao, JwtUtil jwt, MemberDAO memberDAO, ChatPresenceStore store) {
+	public ChatService(ChatDAO dao, JwtUtil jwt, MemberDAO memberDAO, ChatPresenceStore store,
+			SanctionService sanctionService) {
 		this.dao = dao;
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
 		this.store = store;
+		this.sanctionService = sanctionService;
 	}
 
 	private Object lockOf(String sessionId) {
@@ -81,6 +85,7 @@ public class ChatService {
 		if (member == null || !"ACTIVE".equals(member.getStatus())) return null;
 		String pv = t.getClaim("pv").asString();
 		if (pv == null || !pv.equals(JwtUtil.passwordVersion(member.getPassword()))) return null;
+		if (sanctionService.playBanUntil(memberId) != null) return null; // 활동 정지 중
 		return memberId;
 	}
 
@@ -88,6 +93,12 @@ public class ChatService {
 		Integer memberId = activeMemberId(dto.getToken());
 		if(memberId == null) {
 			return "로그인한 회원만 말할 수 있어요.";
+		}
+
+		// 채팅 정지 중이면 말할 수 없음 (돌아다니기 · 플레이는 그대로)
+		String chatBan = sanctionService.chatBanUntil(memberId);
+		if (chatBan != null) {
+			return "채팅이 정지됐어요. (" + SanctionService.untilText(chatBan) + ")";
 		}
 
 		// 이 나라 마을에 들어와 있는(join 할 때 DB로 나라를 확인한) 회원인지

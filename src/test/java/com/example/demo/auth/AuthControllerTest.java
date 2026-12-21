@@ -22,6 +22,7 @@ import com.example.demo.commons.JwtUtil;
 import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
+import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.Cookie;
 
@@ -49,7 +50,8 @@ class AuthControllerTest {
 		member.setStatus("ACTIVE");
 		member.setPassword("$2a$10$hash-v1");
 		when(memberDAO.selectById(anyInt())).thenAnswer(inv -> (int) inv.getArgument(0) == 42 ? member : null);
-		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis))).build();
+		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis),
+				mock(SanctionService.class))).build();
 	}
 
 	@AfterEach

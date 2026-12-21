@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="report">
+
+	<!-- ===== 신고 ===== -->
+
+	<insert id="insertReport" parameterType="com.example.demo.report.ReportDTO">
+		INSERT INTO MEMBER_REPORT
+			(REPORT_ID, REPORT_TYPE, REPORTER_ID, TARGET_ID, REASON, DETAIL, COUNTRY_CODE)
+		VALUES
+			(SEQ_MEMBER_REPORT.NEXTVAL, #{reportType}, #{reporterId}, #{targetId, jdbcType=NUMERIC},
+			 #{reason}, #{detail, jdbcType=VARCHAR}, #{countryCode, jdbcType=CHAR})
+	</insert>
+
+	<select id="countRecentByReporter" parameterType="int" resultType="int">
+		SELECT COUNT(*) FROM MEMBER_REPORT
+		WHERE REPORTER_ID = #{reporterId} AND CREATED_AT &gt; SYSDATE - 1
+	</select>
+
+	<select id="countDuplicate" parameterType="map" resultType="int">
+		SELECT COUNT(*) FROM MEMBER_REPORT
+		WHERE REPORTER_ID = #{reporterId} AND TARGET_ID = #{targetId}
+		  AND STATUS = 'WAIT' AND CREATED_AT &gt; SYSDATE - 1
+	</select>
+
+	<!-- 지금 걸려 있는 정지가 끝나는 때 (목록용 · 회원 관리에서도 같은 모양으로 씀)
+	     COUNT(END_AT) 는 END_AT 이 있는 줄만 셈 → 전체 수보다 적으면 영구 정지가 섞여 있다는 뜻 -->
+	<sql id="banUntil">
+		(SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+		             WHEN COUNT(*) &gt; COUNT(s.END_AT) THEN '영구'
+		             ELSE TO_CHAR(FROM_TZ(CAST(MAX(s.END_AT) AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZR')) AT TIME ZONE '+09:00', 'YYYY-MM-DD HH24:MI') END
+		   FROM MEMBER_SANCTION s
+		  WHERE s.MEMBER_ID = ${memberCol} AND s.SANCTION_TYPE = '${banType}'
+		    AND s.RELEASED_AT IS NULL AND (s.END_AT IS NULL OR s.END_AT &gt; SYSDATE))
+	</sql>
+
+	<sql id="reportWhere">
+		<where>
+			<if test="type != null">r.REPORT_TYPE = #{type}</if>
+			<if test="status != null">AND r.STATUS = #{status}</if>
+		</where>
+	</sql>
+
+	<!-- 관리자 신고 목록: 최근 신고 순, 10개씩 -->
+	<select id="selectReports" parameterType="map" resultType="com.example.demo.report.ReportDTO">
+		SELECT * FROM (
+			SELECT a.*, ROWNUM AS RN FROM (
+				SELECT r.REPORT_ID, r.REPORT_TYPE, r.REPORTER_ID, r.TARGET_ID, r.REASON, r.DETAIL,
+				       r.COUNTRY_CODE, r.STATUS, TO_CHAR(FROM_TZ(CAST(r.CREATED_AT AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZR')) AT TIME ZONE '+09:00', 'YYYY-MM-DD HH24:MI') AS CREATED_AT,
+				       rp.NICKNAME AS REPORTER_NICK,
+				       tg.NICKNAME AS TARGET_NICK, tg.MEMBER_ROLE AS TARGET_ROLE, tg.STATUS AS TARGET_STATUS,
+				       <include refid="banUntil"><property name="memberCol" value="r.TARGET_ID"/><property name="banType" value="CHAT"/></include> AS CHAT_BAN,
+				       <include refid="banUntil"><property name="memberCol" value="r.TARGET_ID"/><property name="banType" value="PLAY"/></include> AS PLAY_BAN
+				FROM MEMBER_REPORT r
+				JOIN MEMBER rp ON rp.MEMBER_ID = r.REPORTER_ID
+				LEFT JOIN MEMBER tg ON tg.MEMBER_ID = r.TARGET_ID
+				<include refid="reportWhere"/>
+				ORDER BY r.REPORT_ID DESC
+			) a
+			WHERE ROWNUM &lt;= #{end}
+		)
+		WHERE RN &gt; #{start}
+	</select>
+
+	<select id="countReports" parameterType="map" resultType="int">
+		SELECT COUNT(*) FROM MEMBER_REPORT r
+		<include refid="reportWhere"/>
+	</select>
+
+	<update id="updateReportStatus" parameterType="map">
+		UPDATE MEMBER_REPORT
+		SET STATUS = #{status}, HANDLED_AT = SYSDATE
+		WHERE REPORT_ID = #{reportId} AND STATUS = 'WAIT'
+	</update>
+
+	<!-- ===== 정지 ===== -->
+
+	<select id="selectBanUntil" parameterType="map" resultType="string">
+		SELECT CASE WHEN COUNT(*) = 0 THEN NULL
+		            WHEN COUNT(*) &gt; COUNT(END_AT) THEN '영구'
+		            ELSE TO_CHAR(FROM_TZ(CAST(MAX(END_AT) AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZR')) AT TIME ZONE '+09:00', 'YYYY-MM-DD HH24:MI') END
+		FROM MEMBER_SANCTION
+		WHERE MEMBER_ID = #{memberId} AND SANCTION_TYPE = #{type}
+		  AND RELEASED_AT IS NULL AND (END_AT IS NULL OR END_AT &gt; SYSDATE)
+	</select>
+
+	<update id="releaseBans" parameterType="map">
+		UPDATE MEMBER_SANCTION
+		SET RELEASED_AT = SYSDATE
+		WHERE MEMBER_ID = #{memberId} AND SANCTION_TYPE = #{type}
+		  AND RELEASED_AT IS NULL AND (END_AT IS NULL OR END_AT &gt; SYSDATE)
+	</update>
+
+	<!-- days 가 null 이면 영구 (END_AT 도 NULL) -->
+	<insert id="insertSanction" parameterType="map">
+		INSERT INTO MEMBER_SANCTION
+			(SANCTION_ID, MEMBER_ID, SANCTION_TYPE, DAYS, REASON, START_AT, END_AT, ADMIN_ID, REPORT_ID)
+		VALUES
+			(SEQ_MEMBER_SANCTION.NEXTVAL, #{memberId}, #{type}, #{days, jdbcType=NUMERIC},
+			 #{reason, jdbcType=VARCHAR}, SYSDATE,
+			 <choose>
+				<when test="days != null">SYSDATE + #{days}</when>
+				<otherwise>NULL</otherwise>
+			 </choose>,
+			 #{adminId}, #{reportId, jdbcType=NUMERIC})
+	</insert>
+
+</mapper>

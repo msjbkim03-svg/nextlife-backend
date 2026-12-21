@@ -8,6 +8,7 @@ public class MemorialCardDTO {
 	private int deathYear;
 	private int deathAge;
 	private String birthCountryName;
+	private String birthCountry;      // 나라 코드 (KOR) → 화면이 국기 그림을 고름 (12/21)
 	private String message;
 	private int tributeCount;
 	private int viewCount;    // 조회수
@@ -33,6 +34,9 @@ public class MemorialCardDTO {
 
 	public int getDeathAge() { return deathAge; }
 	public void setDeathAge(int deathAge) { this.deathAge = deathAge; }
+
+	public String getBirthCountry() { return birthCountry; }
+	public void setBirthCountry(String birthCountry) { this.birthCountry = birthCountry; }
 
 	public String getBirthCountryName() { return birthCountryName; }
 	public void setBirthCountryName(String birthCountryName) { this.birthCountryName = birthCountryName; }

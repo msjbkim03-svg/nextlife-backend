@@ -16,12 +16,20 @@ public class MemorialRoomDTO {
 	private int deathAge;
 	private String birthCountryName;
 	private String deathCountryName;
+	private String birthCountry;      // 나라 코드 (KOR) → 화면이 국기 그림을 고름 (12/21)
+	private String deathCountry;
+	private String gender;            // 초상 그림용 (M, F) (12/21)
+	private String hair;              // 그 생에 입은 코스튬 코드 (없으면 null)
+	private String top;
+	private String hat;
+	private String ride;
 	private String deathCause;
 	private int childCount;
 	private String isMarried;
 	private String owns;
 	private String summary;
 	private String message;
+	private Integer finalWork;        // 주인이 고른 마지막 작품 번호 (작품 목록 0부터, null = 작별 장면) (12/21)
 	private int tributeCount;
 	private int viewCount;
 	private boolean opened;
@@ -57,6 +65,23 @@ public class MemorialRoomDTO {
 	public int getDeathAge() { return deathAge; }
 	public void setDeathAge(int deathAge) { this.deathAge = deathAge; }
 
+	public String getBirthCountry() { return birthCountry; }
+	public void setBirthCountry(String birthCountry) { this.birthCountry = birthCountry; }
+
+	public String getGender() { return gender; }
+	public void setGender(String gender) { this.gender = gender; }
+	public String getHair() { return hair; }
+	public void setHair(String hair) { this.hair = hair; }
+	public String getTop() { return top; }
+	public void setTop(String top) { this.top = top; }
+	public String getHat() { return hat; }
+	public void setHat(String hat) { this.hat = hat; }
+	public String getRide() { return ride; }
+	public void setRide(String ride) { this.ride = ride; }
+
+	public String getDeathCountry() { return deathCountry; }
+	public void setDeathCountry(String deathCountry) { this.deathCountry = deathCountry; }
+
 	public String getBirthCountryName() { return birthCountryName; }
 	public void setBirthCountryName(String birthCountryName) { this.birthCountryName = birthCountryName; }
 
@@ -81,6 +106,9 @@ public class MemorialRoomDTO {
 
 	public String getSummary() { return summary; }
 	public void setSummary(String summary) { this.summary = summary; }
+
+	public Integer getFinalWork() { return finalWork; }
+	public void setFinalWork(Integer finalWork) { this.finalWork = finalWork; }
 
 	public String getMessage() { return message; }
 	public void setMessage(String message) { this.message = message; }

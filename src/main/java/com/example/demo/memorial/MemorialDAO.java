@@ -1,5 +1,6 @@
 package com.example.demo.memorial;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -64,8 +65,14 @@ public class MemorialDAO {
 		return mybatis.selectOne("memorial.countMyCandle", Map.of("postId", postId, "memberId", memberId));
 	}
 
-	public int insertPost(int lifeId, int memberId, String message) {
-		return mybatis.insert("memorial.insertPost", Map.of("lifeId", lifeId, "memberId", memberId, "message", message));
+	// finalWork 는 null 일 수 있어서 Map.of 대신 HashMap (Map.of 는 null 을 못 넣음)
+	public int insertPost(int lifeId, int memberId, String message, Integer finalWork) {
+		Map<String, Object> p = new HashMap<>();
+		p.put("lifeId", lifeId);
+		p.put("memberId", memberId);
+		p.put("message", message);
+		p.put("finalWork", finalWork);
+		return mybatis.insert("memorial.insertPost", p);
 	}
 
 	public int insertTribute(int postId, int memberId) {

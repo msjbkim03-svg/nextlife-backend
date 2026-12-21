@@ -15,6 +15,7 @@
 				       l.BIRTH_YEAR + NVL(l.DEATH_AGE, 0) AS deathYear,
 				       NVL(l.DEATH_AGE, 0)              AS deathAge,
 				       c.NAME_KO                        AS birthCountryName,
+				       l.BIRTH_COUNTRY                  AS birthCountry,
 				       p.MESSAGE                        AS message,
 				       NVL(p.TRIBUTE_COUNT, 0) AS tributeCount,
 				       NVL(p.VIEW_COUNT, 0)    AS viewCount,
@@ -56,11 +57,24 @@
 		       NVL(l.DEATH_AGE, 0)              AS deathAge,
 		       bc.NAME_KO                       AS birthCountryName,
 		       cc.NAME_KO                       AS deathCountryName,
+		       l.BIRTH_COUNTRY                  AS birthCountry,
+		       l.CURRENT_COUNTRY                AS deathCountry,
+		       <!-- (12/21) 초상 그림 재료: 성별 + 입고 있던 옷 → 방 화면이 영상 재료를 기다리지 않고 바로 그 사람 모습을 그림 -->
+		       l.GENDER                         AS gender,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAIR')    AS hair,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'CLOTHES') AS top,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAT')     AS hat,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = l.LIFE_ID AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'RIDE')    AS ride,
 		       l.DEATH_CAUSE                    AS deathCause,
 		       NVL(l.CHILD_COUNT, 0)            AS childCount,
 		       l.IS_MARRIED                     AS isMarried,
 		       l.OWNS                           AS owns,
 		       p.MESSAGE                        AS message,
+		       p.FINAL_WORK                     AS finalWork,
 		       NVL(p.TRIBUTE_COUNT, 0)          AS tributeCount,
 		       NVL(p.VIEW_COUNT, 0)             AS viewCount
 		FROM LIFE l
@@ -125,16 +139,33 @@
 		SELECT COUNT(*) FROM LIFE_QUEST WHERE LIFE_ID = #{lifeId} AND ACHIEVED = 'Y'
 	</select>
 
+	<!-- (12/21) 쓴 사람 캐릭터 모습도 같이: 지금 하는 인생(PLAYING) → 없으면 마지막으로 만든 인생 → 그것도 없으면 null(화면이 기본 캐릭터) -->
 	<select id="selectComments" parameterType="int" resultType="com.example.demo.memorial.MemorialCommentDTO">
-		SELECT c.COMMENT_ID AS commentId,
-		       c.MEMBER_ID  AS memberId,
-		       m.NICKNAME   AS nickname,
-		       c.CONTENT    AS content,
-		       TO_CHAR(c.CREATED_AT, 'YYYY-MM-DD HH24:MI') AS createdAt
-		FROM MEMORIAL_COMMENT c
-		JOIN MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
-		WHERE c.POST_ID = #{postId}
-		ORDER BY c.COMMENT_ID DESC
+		SELECT v.commentId, v.memberId, v.nickname, v.content, v.createdAt,
+		       l.GENDER                                AS gender,
+		       NVL(l.CURRENT_AGE, l.DEATH_AGE)         AS age,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = v.lookLifeId AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAIR')    AS hair,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = v.lookLifeId AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'CLOTHES') AS top,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = v.lookLifeId AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'HAT')     AS hat,
+		       (SELECT MAX(cs.IMAGE_PATH) FROM LIFE_COSTUME lc JOIN COSTUME cs ON cs.COSTUME_ID = lc.COSTUME_ID
+		         WHERE lc.LIFE_ID = v.lookLifeId AND lc.IS_EQUIPPED = 'Y' AND cs.PART = 'RIDE')    AS ride
+		FROM (
+			SELECT c.COMMENT_ID AS commentId,
+			       c.MEMBER_ID  AS memberId,
+			       m.NICKNAME   AS nickname,
+			       c.CONTENT    AS content,
+			       TO_CHAR(c.CREATED_AT, 'YYYY-MM-DD HH24:MI') AS createdAt,
+			       NVL((SELECT MAX(x.LIFE_ID) FROM LIFE x WHERE x.MEMBER_ID = c.MEMBER_ID AND x.STATUS = 'PLAYING'),
+			           (SELECT MAX(x.LIFE_ID) FROM LIFE x WHERE x.MEMBER_ID = c.MEMBER_ID)) AS lookLifeId
+			FROM MEMORIAL_COMMENT c
+			JOIN MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
+			WHERE c.POST_ID = #{postId}
+		) v
+		LEFT JOIN LIFE l ON l.LIFE_ID = v.lookLifeId
+		ORDER BY v.commentId ASC <!-- 먼저 쓴 방명록이 위로 -->
 	</select>
 
 	<!-- B01 꽃 알림: 꽃 남긴 회원이 지금 진행 중(PLAYING)인 인생의 모습 (회원당 최대 1개) — 없으면 null -->
@@ -159,8 +190,8 @@
 	</select>
 
 	<insert id="insertPost" parameterType="map">
-		INSERT INTO MEMORIAL_POST (POST_ID, LIFE_ID, MEMBER_ID, MESSAGE, VIEW_COUNT, TRIBUTE_COUNT, CREATED_AT)
-		VALUES (SEQ_MEMORIAL_POST.NEXTVAL, #{lifeId}, #{memberId}, #{message}, 0, 0, SYSDATE)
+		INSERT INTO MEMORIAL_POST (POST_ID, LIFE_ID, MEMBER_ID, MESSAGE, FINAL_WORK, VIEW_COUNT, TRIBUTE_COUNT, CREATED_AT)
+		VALUES (SEQ_MEMORIAL_POST.NEXTVAL, #{lifeId}, #{memberId}, #{message}, #{finalWork, jdbcType=INTEGER}, 0, 0, SYSDATE)
 	</insert>
 
 	<insert id="insertTribute" parameterType="map">

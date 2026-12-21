@@ -147,7 +147,12 @@ public class MemorialService {
 		}
 	}
 
-	public String open(int lifeId, int memberId, String message) {
+	// 마지막 작품 번호 (전시 열 때 한 번 고르고 바꿀 수 없음): null(= 작별 장면) 또는 0 ~ 199 (작품 목록 번호, 화면이 넘치는 번호는 작별 장면으로 그림)
+	private static boolean okFinalWork(Integer finalWork) {
+		return finalWork == null || (finalWork >= 0 && finalWork < 200);
+	}
+
+	public String open(int lifeId, int memberId, String message, Integer finalWork) {
 		MemorialRoomDTO room = dao.selectRoom(lifeId);
 		if (room == null || room.getOwnerId() == null || room.getOwnerId() != memberId) {
 			return "내가 살았던 끝난 인생만 추모관을 열 수 있어요.";
@@ -157,8 +162,9 @@ public class MemorialService {
 		}
 		String error = checkText(message);
 		if (error != null) return error;
+		if (!okFinalWork(finalWork)) return "가장 빛나는 순간을 다시 골라 주세요.";
 		try {
-			dao.insertPost(lifeId, memberId, message.trim());
+			dao.insertPost(lifeId, memberId, message.trim(), finalWork);
 		} catch (DuplicateKeyException e) {
 			// [열기]를 거의 동시에 두 번 눌러서 다른 요청이 먼저 열었으면 (LIFE_ID UNIQUE)
 			return "이미 열린 추모관이에요.";

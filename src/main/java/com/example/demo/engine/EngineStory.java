@@ -191,7 +191,7 @@ final class EngineStory {
 			new Line("sch_vacation", 7, 15, 2, l -> rural(l) && enrolled(l), "방학 내내 냇가에서 살다시피 했다. 맨손으로 물고기를 잡겠다고 물속을 헤집었다."),
 			new Line("sch_cousins", 7, 15, 2, l -> enrolled(l), "방학이라 사촌들이 놀러 왔다. 며칠 동안 한 이불을 덮고 자며 밤마다 수다를 떨었다."),
 			new Line("noschool_work", 6, 14, 3, l -> outOfSchool(l) && farmer(l), "또래들이 교실에 앉아 있을 시간에 밭고랑에 쪼그려 앉아 김을 맸다."),
-			new Line("noschool_care", 6, 14, 3, l -> outOfSchool(l), "등에 동생을 업고 다른 동생 손을 잡은 채 하루를 보냈다."),
+			new Line("noschool_care", 6, 14, 3, l -> outOfSchool(l), "어린 동생을 등에 업고 돌보며 하루를 보냈다."),
 			new Line("noschool_envy", 7, 14, 2, l -> outOfSchool(l), "책가방을 멘 아이들이 줄지어 지나가는 길가에서 한참을 서 있었다."),
 			new Line("noschool_street", 9, 15, 2, l -> !enrolled(l) && !rural(l) && poor(l), "시장 짐꾼들 틈에 끼어 보따리를 날랐다. 손에 쥔 동전 몇 개가 하루 품삯이었다."),
 
@@ -348,7 +348,9 @@ final class EngineStory {
 	// 나라별 대표 명절 (없으면 '새해 명절')
 	private static final Map<String, String[]> HOLIDAY = Map.ofEntries(
 			Map.entry("KOR", new String[] { "설날", "추석" }), Map.entry("PRK", new String[] { "설날", "추석" }),
-			Map.entry("CHN", new String[] { "춘절", "중추절" }), Map.entry("SGP", new String[] { "춘절" }),
+			Map.entry("CHN", new String[] { "춘절", "중추절" }), Map.entry("TWN", new String[] { "춘절", "중추절" }),
+			Map.entry("HKG", new String[] { "춘절", "중추절" }), Map.entry("MAC", new String[] { "춘절", "중추절" }),
+			Map.entry("SGP", new String[] { "춘절" }),
 			Map.entry("JPN", new String[] { "설", "오봉" }), Map.entry("MNG", new String[] { "차강사르" }),
 			Map.entry("VNM", new String[] { "뗏", "중추절" }), Map.entry("THA", new String[] { "송끄란" }),
 			Map.entry("LAO", new String[] { "삐마이" }), Map.entry("KHM", new String[] { "쫄츠남 트마이" }),

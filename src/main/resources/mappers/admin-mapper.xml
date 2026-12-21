@@ -11,10 +11,10 @@
 		= 'ACTIVE'
 	</select>
 
-	<!-- 오늘 시작된 인생 수 (한국 날짜 기준: DB 시각은 UTC라 +9시간 해서 날짜를 자름, 11/25 - 예전엔 오전 9시에 바뀜) -->
+	<!-- 오늘 시작된 인생 수 (한국 날짜 기준: 좌변 컬럼 가공 없이 인덱스 사용 가능하게 변환) -->
 	<select id="countTodayPlays" resultType="int">
-		SELECT (SELECT COUNT(*) FROM LIFE WHERE CREATED_AT + 9/24 &gt;= TRUNC(SYSDATE + 9/24))
-		     + (SELECT COUNT(*) FROM GUEST_LIFE_STAT WHERE STARTED_AT + 9/24 &gt;= TRUNC(SYSDATE + 9/24))
+		SELECT (SELECT COUNT(*) FROM LIFE WHERE CREATED_AT &gt;= TRUNC(SYSDATE + 9/24) - 9/24)
+		     + (SELECT COUNT(*) FROM GUEST_LIFE_STAT WHERE STARTED_AT &gt;= TRUNC(SYSDATE + 9/24) - 9/24)
 		FROM dual
 	</select>
 
@@ -118,18 +118,20 @@
 		),
 		lives AS (
 			SELECT TRUNC(CREATED_AT + 9/24) AS d, START_TYPE AS t, STATUS AS s FROM LIFE
-			WHERE CREATED_AT + 9/24 &gt;= TRUNC(SYSDATE + 9/24) - 13
+			WHERE CREATED_AT &gt;= TRUNC(SYSDATE + 9/24) - 13 - 9/24
 			UNION ALL
 			SELECT TRUNC(STARTED_AT + 9/24), 'GUEST', DECODE(STATUS, 'PLAYING', 'ABANDONED', STATUS) FROM GUEST_LIFE_STAT
-			WHERE STARTED_AT + 9/24 &gt;= TRUNC(SYSDATE + 9/24) - 13
+			WHERE STARTED_AT &gt;= TRUNC(SYSDATE + 9/24) - 13 - 9/24
 		)
 		SELECT TO_CHAR(days.d, 'YYYY-MM-DD') AS day,
-		       (SELECT COUNT(*) FROM lives l WHERE l.d = days.d AND l.t = 'MEMBER') AS memberStarts,
-		       (SELECT COUNT(*) FROM lives l WHERE l.d = days.d AND l.t = 'GUEST') AS guestStarts,
-		       (SELECT COUNT(*) FROM lives l WHERE l.d = days.d AND l.s = 'ENDED') AS ended,
-		       (SELECT COUNT(*) FROM lives l WHERE l.d = days.d AND l.s = 'ABANDONED') AS abandoned,
-		       (SELECT COUNT(*) FROM lives l WHERE l.d = days.d AND l.s NOT IN ('ENDED', 'ABANDONED')) AS playing
+		       SUM(CASE WHEN l.t = 'MEMBER' THEN 1 ELSE 0 END) AS memberStarts,
+		       SUM(CASE WHEN l.t = 'GUEST' THEN 1 ELSE 0 END) AS guestStarts,
+		       SUM(CASE WHEN l.s = 'ENDED' THEN 1 ELSE 0 END) AS ended,
+		       SUM(CASE WHEN l.s = 'ABANDONED' THEN 1 ELSE 0 END) AS abandoned,
+		       SUM(CASE WHEN l.s IS NOT NULL AND l.s NOT IN ('ENDED', 'ABANDONED') THEN 1 ELSE 0 END) AS playing
 		FROM days
+		LEFT JOIN lives l ON l.d = days.d
+		GROUP BY days.d
 		ORDER BY days.d
 	</select>
 

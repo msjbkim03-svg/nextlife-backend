@@ -125,7 +125,7 @@ public class EngineService {
 	}
 
 	private double gdpOf(CountryStatDTO stat) {
-		return stat != null && stat.getGdpPerCapita() != null ? stat.getGdpPerCapita() : 5000;
+		return stat != null && stat.getGdpPerCapita() != null && stat.getGdpPerCapita() > 0 ? stat.getGdpPerCapita() : 5000;
 	}
 
 	// 소득 분포 폭 σ (12/11 독자 설계): 지니계수 G → 로그정규 분포 σ = √2 · Φ⁻¹((G+1)/2)
@@ -744,19 +744,7 @@ public class EngineService {
 		double med = medIncome(life.getCurrentCountry(), stat);
 		// 배우자 소득: 배우자 직업 소득 배율 × 1인당 GDP (직업에 맞춤, 예전엔 누구나 중위 소득)
 		//   집안일·육아를 맡았거나 배우자가 은퇴 나이면 없음
-		Long spInc = null;
-		if ("Y".equals(life.getMarriedYn())) {
-			try {
-				FamSeed fs = famSeed(life, stat);
-				int sa = Math.max(16, life.getCurrentAge() + fs.spouseGap);
-				double rate = spouseRate(life, fs);
-				if (sa < retireAge(life, stat) && rate > 0) {
-					spInc = Math.round(jobPay(gdpOf(stat), rate, life.getCurrentCountry(), stat));
-				}
-			} catch (RuntimeException e) {
-				spInc = Math.round(med); // 통계가 모자라면 예전처럼 중위 소득
-			}
-		}
+		Long spInc = calcSpouseIncome(life, stat, med);
 		life.setSpouseIncome(spInc);
 		boolean partner = spInc != null;
 		double inc = life.getIncome() > 0 ? life.getIncome() : partner ? spInc : 0;
@@ -1500,6 +1488,10 @@ public class EngineService {
 		}
 		engineDao.deleteLife(lifeId);
 		peerCache.remove(lifeId);
+		famCache.remove(lifeId);
+		engStates.remove(lifeId);
+		doneThisYear.remove(lifeId);
+		studyCache.remove(lifeId);
 		return null;
 	}
 
@@ -1694,7 +1686,7 @@ public class EngineService {
 	// (데이터를 DB에서 고쳤으면 서버를 재시작해야 반영됨)
 	private final Map<String, CountryStatDTO> yearStatCache = new ConcurrentHashMap<>();
 	private final Map<String, RegionStatDTO> regionStatCache = new ConcurrentHashMap<>();
-	private List<JobDTO> jobCache;
+	private volatile List<JobDTO> jobCache;
 
 	// 캐시 열쇠: 사는 나라 + 그해의 연대 (예: KOR_1960)
 	private String statKey(LifeDTO life) {
@@ -1794,6 +1786,7 @@ public class EngineService {
 
 		// 그해 사는 나라 통계 (사망 판정·진학에 사용)
 		CountryStatDTO stat = yearStat(life);
+		hydrateTransient(life, stat);
 		long startAssets = life.getAssets();
 		life.setMoneyFlow(new ArrayList<>()); // [화면용] 지난 1년 순자산 내역
 		life.setEvents(new ArrayList<>());    // [화면용] 올해 일어난 일 (돈 계산·이벤트·물건이 차례로 덧붙임)
@@ -2584,7 +2577,7 @@ public class EngineService {
 		double z = random.nextGaussian();
 		switch (t) {
 		case "DEPOSIT":
-			return 0.012 + 0.004 * z;
+			return Math.max(0.001, 0.012 + 0.004 * z);
 		case "BOND":
 			return clamp(0.02 + 0.04 * z, -0.15, 0.2);
 		case "MIX":
@@ -2674,7 +2667,7 @@ public class EngineService {
 		EngState ms = engState(life);
 		boolean extreme = r >= 0.45 || r <= -0.35;
 		boolean mktOk = extreme || ms.mktL == null || age - ms.mktL >= 3;
-		String nm = "STOCK".equals(t) ? "주식" : "WORLD".equals(t) ? "해외 지수" : INV_NAME.get(t);
+		String nm = "STOCK".equals(t) ? "주식" : "WORLD".equals(t) ? "해외 지수" : "TRADE".equals(t) ? "직접 고른 종목" : INV_NAME.get(t);
 		if (r <= -0.18 && mktOk) {
 			note = ("STOCK".equals(t) ? "증시가 폭락해 넣어 둔 돈의 " : "시세가 곤두박질쳐 " + nm + "에 넣어 둔 돈의 ") + pct + "%가 사라졌다. (" + wonSigned(life, gain) + ")";
 		} else if (r >= 0.25 && mktOk) {
@@ -2869,7 +2862,7 @@ public class EngineService {
 		}
 		// 돈 쓰기 (한 해 한 번)
 		addDo(items, did, age, cash, "DO_TRIP", "국내 여행", "행복 +4 · 관계 +1", med * 0.04, age >= 15);
-		addDo(items, did, age, cash, "DO_ABROAD", "해외 여행", "행복 +7 · 지식 +1", med * 0.2, age >= 18 && year >= 1989);
+		addDo(items, did, age, cash, "DO_ABROAD", "해외여행", "행복 +7 · 지식 +1", med * 0.2, age >= 18 && year >= 1989);
 		addDo(items, did, age, cash, "DO_PARENTS", EngineStory.parentWord(life, "부모님 생활비·치료비"), "관계 +5 · 행복 +2", med * 0.06,
 				age >= 20 && !"N".equals(life.getParentAlive()));
 		addDo(items, did, age, cash, "DO_PARTY", "친구들 밥값 내기", "관계 +3 · 행복 +1", med * 0.015, age >= 15);
@@ -2878,7 +2871,7 @@ public class EngineService {
 		if (life.getChildCount() > 0) {
 			List<Integer> births = engineDao.selectChildBirthAges(life.getLifeId());
 			for (Integer b : births) {
-				if (b != null && age - b >= 6 && age - b <= 18) {
+				if (b != null && age - b - 1 >= 6 && age - b - 1 <= 18) {
 					schoolKid = true;
 				}
 			}
@@ -3094,10 +3087,12 @@ public class EngineService {
 		if (investWhy(life, stat, type) != null) {
 			return null;
 		}
-		int age = logAge == null ? life.getCurrentAge() : Math.max(life.getCurrentAge() - 1, Math.min(life.getCurrentAge(), logAge));
+		int age = logAge == null ? life.getCurrentAge() : Math.max(0, Math.max(life.getCurrentAge() - 1, Math.min(life.getCurrentAge(), logAge)));
 		life.setInvestType(type);
 		engineDao.updateShop(life);
-		String text = "모은 돈을 " + INV_NAME.get(type) + "에 맡기기로 했다.";
+		String text = "CASH".equals(type) ? "모은 돈을 집에 현금으로 두기로 했다."
+				: "TRADE".equals(type) ? "모은 돈으로 직접 종목을 사고팔기로 했다."
+				: "모은 돈을 " + INV_NAME.get(type) + "에 맡기기로 했다.";
 		saveEventLog(life, age, null, null, text);
 		ShopDTO out = shop(life);
 		out.setMessage(text);
@@ -3770,7 +3765,9 @@ public class EngineService {
 					life.setJobYears(0);
 					addExperience(life, job.getJobId()); // 직업 경험 (C05)
 					// 인생 기록 (EVENT_ID는 비워 둠: LIFE_EVENT_LOG.EVENT_ID는 빈 값 허용)
-					saveEventLog(life, age, null, null, "모아 둔 돈이 바닥을 보여 " + job.getJobName() + " 일을 다시 시작했다.");
+					String reText = "모아 둔 돈이 바닥을 보여 " + job.getJobName() + " 일을 다시 시작했다.";
+					saveEventLog(life, Math.max(0, age - 1), null, null, reText);
+					addYearNote(life, reText);
 				}
 			}
 			return;
@@ -4007,7 +4004,7 @@ public class EngineService {
 	private String svcBody(LifeDTO life, String key) {
 		int y = life.getBirthYear() + life.getCurrentAge() - 1;
 		if ("SVC_SUP".equals(key)) {
-			return "징병 검사에서 사회복무 대상으로 분류되어 " + krSupName(y) + "으로 근무하게 돼요. 짧은 훈련을 마치면 집에서 다니며 약 "
+			return "징병 검사에서 보충역으로 판정되어 " + krSupName(y) + "으로 근무하게 돼요. 짧은 훈련을 마치면 집에서 다니며 약 "
 					+ krSupMonths(y) + "개월 복무해요.";
 		}
 		return "대한민국에서는 남성에게 병역 의무가 있어요. 육군 복무 기간은 약 " + krArmyMonths(y) + "개월이에요. 해군(약 "
@@ -4050,11 +4047,11 @@ public class EngineService {
 			}
 			String branch = "N".equals(kind) ? "해군" : "F".equals(kind) ? "공군" : "육군";
 			text = (fail != null ? fail + "에 지원했다가 떨어져 결국 육군 훈련소 정문을 지났다." : branch + "으로 입대해 머리를 짧게 깎았다.") + " 약 " + months + "개월 복무한다.";
-			if ("EMPLOYED".equals(life.getJobStatus())) {
-				life.setJobStatus("UNEMPLOYED");
-				life.setJobYears(0);
-				text = text + " 다니던 일터에는 사직서를 냈다.";
-			}
+		}
+		if ("EMPLOYED".equals(life.getJobStatus())) {
+			life.setJobStatus("UNEMPLOYED");
+			life.setJobYears(0);
+			text = text + " 다니던 일터에는 사직서를 냈다.";
 		}
 		int end = life.getCurrentAge() + (int) Math.ceil(months / 12.0);
 		setSvcTok(life, "SVC-ON-" + end + "-" + kind + "-" + months);
@@ -4070,6 +4067,13 @@ public class EngineService {
 		String t = svcTok(life);
 		if (t == null && "PRK".equals(life.getCurrentCountry()) && age == 17) {
 			setSvcTok(life, "SVC-ON-" + (age + 10) + "-A-120");
+			if ("ENROLLED".equals(life.getSchoolStatus())) {
+				life.setSchoolStatus("GRADUATED");
+			}
+			if ("EMPLOYED".equals(life.getJobStatus())) {
+				life.setJobStatus("UNEMPLOYED");
+				life.setJobYears(0);
+			}
 			String n = "군복을 입었다. 10년 가까운 복무가 시작됐다.";
 			saveEventLog(life, age, null, null, n);
 			addYearNote(life, n);
@@ -4415,6 +4419,9 @@ public class EngineService {
 
 	// 받침에 따라 이/가, (으)로
 	private static String iga(String w) {
+		if (w == null || w.isEmpty()) {
+			return "";
+		}
 		// 끝의 괄호·기호는 건너뛰고 마지막 한글로 판단: '주식 (지수)' → '주식 (지수)가'
 		int i = w.length() - 1;
 		while (i > 0 && (w.charAt(i) == ')' || w.charAt(i) == ' ')) i--;
@@ -4426,6 +4433,9 @@ public class EngineService {
 	}
 
 	private static String ro(String w) {
+		if (w == null || w.isEmpty()) {
+			return "";
+		}
 		char ch = w.charAt(w.length() - 1);
 		if (ch < 0xAC00 || ch > 0xD7A3) {
 			return w + "(으)로";
@@ -4469,6 +4479,10 @@ public class EngineService {
 		if (text == null || !"PLAYING".equals(life.getStatus())) {
 			return null;
 		}
+		EngState s = engState(life);
+		if (s.noteCount >= 20) {
+			return null;
+		}
 		String t = text.replaceAll("\\s+", " ").trim();
 		if (t.isEmpty()) {
 			return null;
@@ -4478,10 +4492,11 @@ public class EngineService {
 		}
 		int age = life.getCurrentAge();
 		if (atAge != null && Math.abs(atAge - age) <= 1) {
-			age = atAge;
+			age = Math.max(0, atAge);
 		}
 		String line = "“" + t + "”";
 		saveEventLog(life, age, null, null, line);
+		s.noteCount++;
 		return line;
 	}
 
@@ -5148,7 +5163,10 @@ public class EngineService {
 		FamSeed f = famSeed(life, stat);
 		String jobs = "";
 		if (f.fatherJob != null && f.motherJob != null) {
-			jobs = "아버지는 " + f.fatherJob + ", 어머니는 " + f.motherJob + ieotda(f.motherJob) + " ";
+			String mPart = "가사·육아".equals(f.motherJob) ? "집안일과 육아를 맡았다."
+					: "농사일".equals(f.motherJob) ? "농사일을 했다."
+					: f.motherJob + ieotda(f.motherJob);
+			jobs = "아버지는 " + f.fatherJob + ", 어머니는 " + mPart + " ";
 		}
 		boolean rural = !"Y".equals(life.getIsUrban());
 		switch (originOf(life)) {
@@ -5168,6 +5186,9 @@ public class EngineService {
 
 	// 받침 있으면 '이었다.', 없으면 '였다.'
 	private static String ieotda(String w) {
+		if (w == null || w.isEmpty()) {
+			return "였다.";
+		}
 		char ch = w.charAt(w.length() - 1);
 		return ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 != 0 ? "이었다." : "였다.";
 	}
@@ -5323,7 +5344,7 @@ public class EngineService {
 			saveEventLog(life, age, null, null, "교실 대신 화면 속 수업이 이어졌다. 친구들 얼굴은 작은 네모 칸 안에서만 봤다.");
 		}
 		if ("ECON".equals(type) && "EMPLOYED".equals(life.getJobStatus())) {
-			boolean shop = life.getJobId() != null && life.getJobId().contains("BIZ");
+			boolean shop = "JOB_OWNER".equals(life.getJobId()) || (life.getJobId() != null && life.getJobId().contains("BIZ"));
 			double p = shop ? 0.10 * k : age >= 40 ? 0.08 * k : 0;
 			if (p > 0 && random.nextDouble() < p) {
 				life.setJobStatus("UNEMPLOYED");
@@ -5857,7 +5878,11 @@ public class EngineService {
 			if (t.isEmpty()) {
 				continue; // 이 구역엔 갈 돈이 되는 나라가 없음
 			}
-			DestinationDTO d = t.get(random.nextInt(t.size()));
+			DestinationDTO src = t.get(random.nextInt(t.size()));
+			DestinationDTO d = new DestinationDTO();
+			d.setCountryCode(src.getCountryCode());
+			d.setNameKo(src.getNameKo());
+			d.setGdpPerCapita(src.getGdpPerCapita());
 			d.setTier(g + 1);
 			d.setTierName(MIG_TIER[g]);
 			picks.add(d);
@@ -5923,27 +5948,27 @@ public class EngineService {
 				r.setLogText(r.getLogText() + " (이민 비용 −" + won(life, cost) + ")");
 			}
 			applyEvent(life, r, age, null); // MIGRATE → 사는 나라 변경, 경험 MIGRATE_나라, 기록
-			// 대기 풀기·한 번 표시는 저장이 끝난 뒤에 (중간에 오류가 나서 되돌려지면 다시 고를 수 있게, 연타는 synchronized 로 막음)
-			s.migAt = null;
-			s.shopMig = true; // 돈 쓰기 이민은 한 인생에 한 번
 			fixStats(life);
 			List<EventResultDTO> list = new ArrayList<>();
 			list.add(r);
 			life.setEvents(list);
+			// 나라가 바뀌면 직업 제안도 새 나라 기준으로 (chooseDestination 과 같음)
+			String newStage = stageOf(life);
+			if (newStage != null && !newStage.equals(life.getStageCode())) {
+				life.setStageCode(newStage);
+				life.setFocusCode(null);
+				life.setNeedFocus(true);
+				life.setFocusOptions(focusOptions(newStage, life));
+			}
+			showOffers(life, yearStat(life));
+			life.setNeedDestination(false);
+			life.setDestinations(null);
+			life.setDestCosts(null);
+			engineDao.updateLifeYear(life);
+			// 대기 풀기·한 번 표시는 DB 저장이 끝난 뒤에 (중간에 오류가 나서 되돌려지면 다시 고를 수 있게, 연타는 synchronized 로 막음)
+			s.migAt = null;
+			s.shopMig = true; // 돈 쓰기 이민은 한 인생에 한 번
 		}
-		// 나라가 바뀌면 직업 제안도 새 나라 기준으로 (chooseDestination 과 같음)
-		String newStage = stageOf(life);
-		if (newStage != null && !newStage.equals(life.getStageCode())) {
-			life.setStageCode(newStage);
-			life.setFocusCode(null);
-			life.setNeedFocus(true);
-			life.setFocusOptions(focusOptions(newStage, life));
-		}
-		showOffers(life, yearStat(life));
-		life.setNeedDestination(false);
-		life.setDestinations(null);
-		life.setDestCosts(null);
-		engineDao.updateLifeYear(life);
 		fillRegion(life);
 		return life;
 	}
@@ -6330,10 +6355,12 @@ public class EngineService {
 		case "DIVORCE":
 			life.setMarriedYn("N");
 			engState(life).wedFrozen = false; // 다시 연애·재혼할 수 있게, 첫째 출산은 멈춤 (STATE_MARRIED가 빠짐)
+			engState(life).spouseNoted = false; // 재혼 시 새 배우자 소개 출력
 			break;
 		case "SPOUSE_DEATH":
 			life.setMarriedYn("N");
 			engState(life).wedFrozen = false;
+			engState(life).spouseNoted = false; // 재혼 시 새 배우자 소개 출력
 			payFuneral(life, 0.4, "배우자 장례비"); // 중위 소득 × 0.4 (한국이면 1,100만 원 안팎)
 			break;
 		case "PARENT_DEATH": // 부모 사망 (예전 이벤트: 두 분 모두로 처리)
@@ -6700,6 +6727,7 @@ public class EngineService {
 		Integer svcDelayAt; // 입대를 미룬 해 (그해엔 다시 묻지 않음)
 		boolean spouseNoted; // 결혼 상대 소개 줄을 남겼는지 (인생 기록 '결혼 상대 ' 로 되살림)
 		String petSmall;     // 이번 반려동물 창의 '작은 동물' 종류 (h 햄스터 · r 토끼 · b 앵무새 · f 물고기)
+		int noteCount;       // '잠시 멈춤' 한 줄 메모 누적 횟수 (과다 적재 방지)
 	}
 
 	private static class EngPend {
@@ -6751,14 +6779,20 @@ public class EngineService {
 					s.wedFrozen = false;
 				}
 			}
-			for (EventLogDTO g : logs) {
+			// selectEventLogs 는 AGE DESC 정렬이므로, 습관(시작→중단)·선택 이력이 역순으로 덮어써지지 않게 나이 오름차순으로 순회
+			List<EventLogDTO> asc = new ArrayList<>(logs);
+			asc.sort(java.util.Comparator.comparingInt(EventLogDTO::getAge));
+			for (EventLogDTO g : asc) {
 				if (g.getLogText() == null) {
 					continue;
 				}
 				if (g.getEventId() != null) {
-					continue; // 연애 이벤트 기록은 아래에서 나이순으로 따로 되살림
+					continue; // 연애 이벤트 기록은 위에서 나이순으로 따로 되살림
 				}
 				String t = g.getLogText();
+				if (t.startsWith("“") && t.endsWith("”")) {
+					s.noteCount++;
+				}
 				// 전공
 				if (t.startsWith("전공으로 ") || t.startsWith("전공 신청서의 ")) { // 12/16 새 문장
 					for (EngineChoice.Opt mo : EngineChoice.byKey("MAJOR").opts) {
@@ -6964,7 +6998,9 @@ public class EngineService {
 		pick = svcPick(life, s, lived);
 		if (pick >= 0) {
 			openEngineChoice(life, s, pick, lived);
-			return;
+			if (s.pend != null) {
+				return;
+			}
 		}
 		// 취미 고르기 (12/11 우리 값): 삶이 크게 바뀌는 때 - 초등학교 들어간 뒤(8세)는 늘,
 		//   고등학생(16세) 40%, 사회생활이 자리 잡을 때(30세) 60%, 자녀가 크고 여유가 생길 때(55세) 60% → 한 인생 평균 2.6번쯤
@@ -7144,6 +7180,9 @@ public class EngineService {
 
 	// 받침에 따라 조사 (이름 뒤): kj("민준", "을", "를")
 	private static String kj(String w, String withB, String noB) {
+		if (w == null || w.isEmpty()) {
+			return "";
+		}
 		char c = w.charAt(w.length() - 1);
 		if (c < 0xAC00 || c > 0xD7A3) {
 			return w + withB;
@@ -7717,13 +7756,14 @@ public class EngineService {
 		}
 		// 가족이 돈 부탁·친구 돈·보증: 금액
 		double askMed = medIncome(life.getCurrentCountry(), yearStat(life));
-		if ("LEND".equals(d.key)) {
+		if ("LEND".equals(d.key) && !cs.isEmpty()) {
 			cs.get(0).setChoiceText("빌려준다 (약 " + won(life, askMed * 0.08) + ")");
 		}
 		if ("COSIGN".equals(d.key)) {
 			e.setLogText("가까운 사람이 대출을 받으려는데 보증을 서 달라고 해요. 그 사람이 못 갚으면 약 " + won(life, askMed * 0.6) + "을 내가 갚아야 해요.");
 		}
-		if (cs.size() < 2) {
+		// 27세 이상 보충역(SVC_SUP)은 연기 선택지가 빠져 1개만 남으므로 예외적으로 허용
+		if (cs.isEmpty() || (cs.size() < 2 && !"SVC_SUP".equals(d.key))) {
 			return; // 고를 게 하나뿐이면 띄우지 않음
 		}
 		e.setChoices(cs);
@@ -7791,6 +7831,7 @@ public class EngineService {
 		}
 		EngineChoice.Dec d = EngineChoice.ALL.get(p.decIdx);
 		EngineChoice.Opt o = d.opts[EngineChoice.optIdxOf(choiceId)];
+		hydrateTransient(life, yearStat(life));
 		if (!"BUYHOUSE_S".equals(o.act)) {
 			s.houseSm = 0; // 작은 집 값은 그 선택을 고를 때만 (나중에 '돈 쓰기'로 집을 살 때 작은 값이 쓰이지 않게)
 		}
@@ -8352,7 +8393,8 @@ public class EngineService {
 			String how;
 			switch (will) {
 			case "spouse":
-				how = sp ? "배우자가 먼저 물려받고, 나머지는 자녀들에게 갔다." : "배우자가 먼저 떠나, 자녀들이 물려받았다.";
+				how = sp ? (kids > 0 ? "배우자가 먼저 물려받고, 나머지는 자녀들에게 갔다." : "배우자가 모두 물려받았다.")
+						: (kids > 0 ? "배우자가 먼저 떠나, 자녀들이 물려받았다." : "배우자가 먼저 떠나, 가까운 친척에게 돌아갔다.");
 				break;
 			case "fam":
 				how = "가족이 똑같이 나눠 가졌다.";
@@ -8459,11 +8501,53 @@ public class EngineService {
 		return Math.max(0, limit - Math.max(0, -life.getAssets()));
 	}
 
+	// DB에서 다시 읽은 LifeDTO 에 비어 있는 파생 필드(나라명·1인당 GDP·직업명)를 채워
+	// nextYear / chooseEngine 도중 조건 판정(EngineStory.farmer/lowGdp, giveKey, warYear 등)이 누락되지 않게 함
+	private void hydrateTransient(LifeDTO life, CountryStatDTO stat) {
+		if (stat != null) {
+			if (life.getGdpPerCapita() == null && stat.getGdpPerCapita() != null) {
+				life.setGdpPerCapita(stat.getGdpPerCapita());
+			}
+			if (life.getCountryName() == null && stat.getNameKo() != null) {
+				life.setCountryName(stat.getNameKo());
+			}
+		}
+		if (life.getJobId() != null && life.getJobName() == null) {
+			JobDTO j = findJob(life.getJobId());
+			if (j != null) {
+				life.setJobName(j.getJobName());
+			}
+		}
+	}
+
+	// 배우자 소득 계산 (fillView · spouseIncomeOf 공용)
+	private Long calcSpouseIncome(LifeDTO life, CountryStatDTO stat, double med) {
+		if (!"Y".equals(life.getMarriedYn())) {
+			return null;
+		}
+		try {
+			FamSeed fs = famSeed(life, stat);
+			int sa = Math.max(16, life.getCurrentAge() + fs.spouseGap);
+			double rate = spouseRate(life, fs);
+			if (sa < retireAge(life, stat) && rate > 0) {
+				return Math.round(jobPay(gdpOf(stat), rate, life.getCurrentCountry(), stat));
+			}
+			return null;
+		} catch (RuntimeException e) {
+			return Math.round(med); // 통계가 모자라면 예전처럼 중위 소득
+		}
+	}
+
 	private double spouseIncomeOf(LifeDTO life) {
 		if (!"Y".equals(life.getMarriedYn())) {
 			return 0;
 		}
-		return life.getSpouseIncome() != null ? life.getSpouseIncome() : 0;
+		if (life.getSpouseIncome() != null) {
+			return life.getSpouseIncome();
+		}
+		CountryStatDTO stat = yearStat(life);
+		Long calc = calcSpouseIncome(life, stat, medIncome(life.getCurrentCountry(), stat));
+		return calc != null ? calc : 0;
 	}
 
 	// ================= C13 특성 칸 (진행 화면) =================

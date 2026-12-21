@@ -52,12 +52,12 @@
 		                OR (g.EVENT_ID LIKE 'LE_MARRIAGE_%' AND g.EVENT_ID NOT LIKE '%WIDOW%'
 		                    AND (g.LOG_TEXT LIKE '%헤어졌%' OR g.LOG_TEXT LIKE '%갈라섰%'))))  AS divorceCount,
 		       (SELECT COUNT(DISTINCT g.AGE) FROM LIFE_EVENT_LOG g WHERE g.LIFE_ID = l.LIFE_ID
-		           AND (g.LOG_TEXT LIKE '%배우자를 먼저 떠나보내%' OR g.EVENT_ID LIKE 'LE_MARRIAGE_WIDOW%'))  AS widowCount,
+		           AND (g.LOG_TEXT LIKE '%배우자를 먼저 떠나보%' OR g.EVENT_ID LIKE 'LE_MARRIAGE_WIDOW%'))  AS widowCount,
 		       l.CHILD_COUNT            AS childCount,
 		       NVL(l.ORIGIN_CLASS, l.WEALTH_CLASS) AS originClass,
 		       l.START_TYPE             AS startType,
 		       l.STATUS                 AS status,
-		       (SELECT m.POST_ID FROM MEMORIAL_POST m WHERE m.LIFE_ID = l.LIFE_ID) AS memorialPostId
+		       (SELECT MAX(m.POST_ID) FROM MEMORIAL_POST m WHERE m.LIFE_ID = l.LIFE_ID) AS memorialPostId
 		FROM LIFE l
 		JOIN COUNTRY bc ON bc.COUNTRY_CODE = l.BIRTH_COUNTRY
 		JOIN COUNTRY cc ON cc.COUNTRY_CODE = l.CURRENT_COUNTRY

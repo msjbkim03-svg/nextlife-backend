@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.example.demo.TestRedis;
 import com.example.demo.commons.JwtUtil;
+import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
 
@@ -39,7 +40,7 @@ class AuthControllerTest {
 		t = new TestRedis();
 		jwt = new JwtUtil(1_800_000L, "test-secret-for-junit-only-0123456789");
 		RefreshTokenService rts = new RefreshTokenService(t.redis, 14L * 24 * 3600 * 1000, 0L);
-		tokens = new AuthTokens(jwt, rts, true, "Lax");
+		tokens = new AuthTokens(jwt, rts, true, "Lax", new OnlineTracker(t.redis));
 		memberDAO = mock(MemberDAO.class);
 		member = new MemberDTO();
 		member.setMemberId(42);
@@ -48,7 +49,7 @@ class AuthControllerTest {
 		member.setStatus("ACTIVE");
 		member.setPassword("$2a$10$hash-v1");
 		when(memberDAO.selectById(anyInt())).thenAnswer(inv -> (int) inv.getArgument(0) == 42 ? member : null);
-		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO)).build();
+		mvc = MockMvcBuilders.standaloneSetup(new AuthController(rts, tokens, jwt, memberDAO, new OnlineTracker(t.redis))).build();
 	}
 
 	@AfterEach

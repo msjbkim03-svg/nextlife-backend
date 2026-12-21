@@ -1,12 +1,13 @@
 package com.example.demo.memorial;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,16 +34,20 @@ public class MemorialService {
 	private ResultService resultService;   // 인생 결과 (C18, 신영님 것을 불러 쓰기만)
 	private CostumeService costumeService; // 그 생에 입은 옷 (C21)
 	private ChatDAO chatDAO;               // 금칙어 목록 (BANNED_WORD, 채팅과 추모관 방명록이 같이 씀)
-	// 누가 언제 이 추모관을 봤는지 (열쇠 "글번호|m회원번호" 또는 "글번호|ip주소" → 마지막으로 센 시각) - 새로고침해도 조회수가 계속 오르지 않게
-	private final Map<String, Long> viewedAt = new ConcurrentHashMap<>();
+	// 누가 이 추모관을 봤는지 - 새로고침해도 조회수가 계속 오르지 않게 (12/18 서버 메모리 → Redis)
+	//   memorial:view:{글번호}|m{회원번호} 또는 memorial:view:{글번호}|ip{주소}  → 하루 뒤 Redis 가 지움
+	//   서버가 여러 대여도 같이 보고, 서버를 껐다 켜도 남음
+	private static final String VIEW_KEY = "memorial:view:";
+	private final StringRedisTemplate redis;
 
 	public MemorialService(MemorialDAO dao, EngineService engineService, ResultService resultService,
-			CostumeService costumeService, ChatDAO chatDAO) {
+			CostumeService costumeService, ChatDAO chatDAO, StringRedisTemplate redis) {
 		this.dao = dao;
 		this.engineService = engineService;
 		this.resultService = resultService;
 		this.costumeService = costumeService;
 		this.chatDAO = chatDAO;
+		this.redis = redis;
 	}
 
 	public Map<String, Object> list(int page, String sort) {
@@ -116,22 +121,16 @@ public class MemorialService {
 		return out;
 	}
 
-	// 이 사람이 하루 안에 처음 보는 거면 true (그리고 지금 시각을 기록), 이미 봤으면 false
+	// 이 사람이 하루 안에 처음 보는 거면 true (그리고 기록), 이미 봤으면 false
+	// setIfAbsent = 키가 없을 때만 넣음 (Redis SET NX) → 동시에 두 번 와도 한 번만 true
+	// Redis 가 잠깐 안 되면 false → 조회수만 안 올리고 추모관 화면은 그대로 보여 줌 (12/18)
 	private boolean firstViewToday(int postId, Integer memberId, String ip) {
-		String key = postId + "|" + (memberId != null ? "m" + memberId : "ip" + ip);
-		long now = System.currentTimeMillis();
-		if (viewedAt.size() > 5000) {
-			viewedAt.entrySet().removeIf(e -> now - e.getValue() > VIEW_GAP_MS); // 하루 지난 기록 정리
+		String key = VIEW_KEY + postId + "|" + (memberId != null ? "m" + memberId : "ip" + ip);
+		try {
+			return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, "1", Duration.ofMillis(VIEW_GAP_MS)));
+		} catch (Exception e) {
+			return false;
 		}
-		boolean[] first = { false };
-		viewedAt.compute(key, (k, last) -> {
-			if (last == null || now - last > VIEW_GAP_MS) {
-				first[0] = true;
-				return now;
-			}
-			return last;
-		});
-		return first[0];
 	}
 
 	public String open(int lifeId, int memberId, String message) {
@@ -164,20 +163,6 @@ public class MemorialService {
 		}
 		dao.insertTribute(room.getPostId(), memberId);
 		dao.plusTributeCount(room.getPostId());
-		return null;
-	}
-
-	// 꽃(촛불) 남기기 취소 — 내가 남긴 기록이 실제로 지워졌을 때만 숫자 -1 (동시 중복 요청 방어)
-	@Transactional
-	public String cancelCandle(int lifeId, int memberId) {
-		MemorialRoomDTO room = dao.selectRoom(lifeId);
-		if (room == null || room.getPostId() == null) {
-			return "열린 추모관이 아니에요.";
-		}
-		if (dao.deleteTribute(room.getPostId(), memberId) == 0) {
-			return "남긴 꽃이 없어요.";
-		}
-		dao.minusTributeCount(room.getPostId());
 		return null;
 	}
 

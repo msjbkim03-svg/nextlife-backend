@@ -41,9 +41,9 @@ public class MemorialController {
 		this.broadcaster = broadcaster;
 	}
 
-	// 꽃 남기기/회수가 끝나면 → 이 전시를 보고 있는 모든 사람에게 새 꽃 수를 알림
+	// 꽃 남기기가 끝나면 → 이 전시를 보고 있는 모든 사람에게 새 꽃 수를 알림
 	//   주소: /topic/memorial/{인생 번호}
-	//   내용: { lifeId, tributeCount, action: "give" | "take", giver: 꽃 준 사람 캐릭터 모습 또는 null }
+	//   내용: { lifeId, tributeCount, action: "give", giver: 꽃 준 사람 캐릭터 모습 또는 null }
 	//   알림이 실패해도 꽃 저장은 이미 끝났으니 응답은 그대로 성공 (로그만 남김)
 	private void notifyFlower(int lifeId, int tributeCount, String action, MemorialGiverDTO giver) {
 		try {
@@ -123,15 +123,6 @@ public class MemorialController {
 		body.put("myCandle", true);
 		body.put("giver", giver);
 		return ResponseEntity.ok(body);
-	}
-
-	@DeleteMapping("/{lifeId}/candle")
-	public ResponseEntity<Map<String, Object>> cancelCandle(@PathVariable int lifeId, @RequestAttribute("memberId") String memberId) {
-		String error = service.cancelCandle(lifeId, Integer.parseInt(memberId));
-		if (error != null) return ResponseEntity.badRequest().body(Map.of("message", error));
-		int count = service.tributeCount(lifeId);
-		notifyFlower(lifeId, count, "take", null);
-		return ResponseEntity.ok(Map.of("tributeCount", count, "myCandle", false));
 	}
 
 	@PostMapping("/{lifeId}/comments")

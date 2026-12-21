@@ -8,6 +8,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
 import com.example.demo.commons.JwtUtil;
+import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDTO;
 
 import jakarta.servlet.http.Cookie;
@@ -28,14 +29,17 @@ public class AuthTokens {
 	private final RefreshTokenService refresh;
 	private final boolean secure;
 	private final String sameSite;
+	private final OnlineTracker online;
 
 	public AuthTokens(JwtUtil jwt, RefreshTokenService refresh,
 			@Value("${auth.cookie.secure:false}") boolean secure,
-			@Value("${auth.cookie.same-site:Lax}") String sameSite) {
+			@Value("${auth.cookie.same-site:Lax}") String sameSite,
+			OnlineTracker online) {
 		this.jwt = jwt;
 		this.refresh = refresh;
 		this.secure = secure;
 		this.sameSite = sameSite;
+		this.online = online;
 	}
 
 	// 로그인 결과: 화면에 줄 Access 토큰 + 로그인 최종 만료 시각(ms)
@@ -47,6 +51,7 @@ public class AuthTokens {
 		String access = jwt.createToken(String.valueOf(member.getMemberId()), member.getMemberRole(), pv);
 		RefreshTokenService.Issued rt = refresh.issue(member.getMemberId(), pv);
 		setCookie(response, rt);
+		online.touch(member.getMemberId()); // 로그인하자마자 온라인 (일반·구글 로그인·구글 가입 모두 여기를 지남)
 		return new Login(access, rt.expiresAt());
 	}
 

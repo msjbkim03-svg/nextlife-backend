@@ -156,7 +156,7 @@ public class ChatService {
 			Integer tokenMemberId = jwt.memberIdOf(dto.getToken());
 			boolean sameExisting = old != null
 					&& countryCode.equals(old.getCountryCode())
-					&& (tokenMemberId == null ? old.getMemberId() < 0 : old.getMemberId() == tokenMemberId);
+					&& old.getMemberId() == (tokenMemberId != null ? tokenMemberId : guestIdOf(dto.getGuestToken()));
 			if (sameExisting) {
 				String prevClient = old.getClientId();
 				old.setAge(fixAge(dto.getAge()));
@@ -183,12 +183,11 @@ public class ChatService {
 			String nickname;
 			if(memberId != null) {
 				nickname = dao.selectNickname(memberId);
-				if(nickname == null) return Set.of();
-				if(dao.countMemberLife(memberId, countryCode) == 0) return Set.of();
+				if(nickname == null) return dropStaleMember(gid, old);
+				if(dao.countMemberLife(memberId, countryCode) == 0) return dropStaleMember(gid, old);
 			} else {
-				if(dto.getMemberId() >= 0) return Set.of();
-				if(dto.getGuestToken() == null || dao.countGuestLife(dto.getGuestToken(), countryCode) == 0) return Set.of();
-				memberId = dto.getMemberId();
+				if(dto.getGuestToken() == null || dao.countGuestLife(dto.getGuestToken(), countryCode) == 0) return dropStaleMember(gid, old);
+				memberId = guestIdOf(dto.getGuestToken()); // (12/18) 화면이 보낸 번호 대신 서버가 정함
 				nickname="손님";
 			}
 
@@ -223,14 +222,35 @@ public class ChatService {
 			if (old != null && old.getCountryCode() != null && !countryCode.equals(old.getCountryCode())) {
 				refresh.add(old.getCountryCode());
 			}
-			// 같은 회원이 탭을 여러 개 열면 마지막에 들어온 탭 하나만 남기고, 예전 탭이 있던 나라 명단도 새로 고침
+			// 같은 사람(회원·비회원)이 탭을 여러 개 열면 마지막에 들어온 탭 하나만 남기고, 예전 탭이 있던 나라 명단도 새로 고침
 			// (다른 서버에 붙어 있는 탭이어도 Redis 에서 같이 빠짐)
-			if (memberId > 0) {
-				refresh.addAll(removeOtherSessions(memberId, gid));
-			}
+			refresh.addAll(removeOtherSessions(memberId, gid));
 			store.create(gid, dto, old);
 			return refresh;
 		}
+	}
+
+	// 입장 확인에 실패했을 때: 이 연결이 "회원"으로 들어와 있었으면 명단에서 뺌 (12/21)
+	//   예) 같은 아이디로 탭 두 개 → 메인 탭에서 로그아웃 → 토큰이 같이 지워져 플레이 탭이 손님으로 다시 입장 시도
+	//       예전: 거절만 하고 예전 "회원" 기록은 그대로 → 플레이 탭이 움직이면 서버가 그 회원으로 방송
+	//             → 화면은 나를 손님 번호로 찾아서 그 회원을 남으로 보고 하나 더 그림 (분신)
+	//       지금: 명단에서 빼고 그 나라 명단을 새로 보냄 → 움직여도 방송 안 됨
+	//   손님으로 들어와 있던 연결은 그대로 둠 (로그인했지만 비회원 인생을 계속하는 경우 = 손님으로 남아야 함)
+	private Set<String> dropStaleMember(String gid, ChatPlayerDTO old) {
+		if (old == null || old.getMemberId() <= 0) return Set.of();
+		ChatPlayerDTO removed = store.remove(gid);
+		if (removed == null || removed.getCountryCode() == null) return Set.of();
+		return Set.of(removed.getCountryCode());
+	}
+
+	// 비회원 번호 = guestToken 으로 서버가 계산한 음수 (-1 ~ -1,000,000,000) (12/18)
+	//   예전에는 화면이 아무 음수나 보냈음 → 남의 손님 번호를 흉내 내서 명단·장소 정원 계산을 꼬이게 할 수 있었음
+	//   guestToken 은 서버가 발급한 열쇠라서 남의 번호가 나오게 고를 수 없음
+	//   화면(useChat.js 의 guestIdOf)도 똑같은 방법으로 계산해서 "명단 속 나"를 찾음 (String.hashCode 와 같은 계산)
+	//   열쇠가 없으면 0 (회원·손님 누구와도 안 겹침 → 아래에서 입장 거절)
+	public static int guestIdOf(String guestToken) {
+		if (guestToken == null || guestToken.isEmpty()) return 0;
+		return -1 - Math.floorMod(guestToken.hashCode(), 1_000_000_000);
 	}
 
 	// 비회원으로 마을에 들어왔다가 로그인한 경우 → 명단의 손님을 회원(닉네임)으로 바꾸고 갱신할 나라 목록 반환
@@ -246,9 +266,11 @@ public class ChatService {
 			if (nickname == null) return Set.of();
 			Set<String> refresh = new HashSet<>(removeOtherSessions(memberId, gid));
 			refresh.add(countryCode);
+			int guestId = me.getMemberId();
 			me.setMemberId(memberId);
 			me.setNickname(nickname);
 			if (!store.update(gid, me)) return Set.of();
+			store.unlinkMember(guestId, gid);
 			return refresh;
 		}
 	}

@@ -136,16 +136,22 @@ public class RefreshTokenService {
 		}
 	}
 
-	// 로그아웃: 이 토큰 하나만 지움
-	public void revoke(String token) {
-		if (token == null || token.isEmpty() || token.length() > 200) return;
+	// 로그아웃: 이 토큰 하나만 지움 → 누구 토큰이었는지 회원 번호를 돌려줌 (모르면 null)
+	public Integer revoke(String token) {
+		if (token == null || token.isEmpty() || token.length() > 200) return null;
 		String hash = hash(token);
 		// GETDEL 은 Redis 6.2 이상만 있어서, 옛 버전에서도 되게 Lua 로 GET + DEL 을 한 번에 실행
 		String v = redis.execute(GET_DEL, List.of(KEY + hash));
 		if (v != null) {
 			String mid = v.split("\\|", -1)[0];
 			redis.opsForSet().remove(MEMBER + mid, hash);
+			try {
+				return Integer.valueOf(mid);
+			} catch (NumberFormatException e) {
+				return null;
+			}
 		}
+		return null;
 	}
 
 	// 그 회원의 Refresh 토큰을 전부 지움 (재사용 감지 · 필요하면 비밀번호 변경·탈퇴에서도 사용 가능)

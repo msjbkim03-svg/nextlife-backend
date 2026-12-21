@@ -1,11 +1,14 @@
 package com.example.demo.admin;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 
 // A01 관리자 회원 관리 - 검색·페이지 계산, 강제 탈퇴 검사
@@ -16,10 +19,12 @@ public class AdminMemberService {
 
 	private final AdminMemberDAO dao;
 	private final MemberDAO memberDAO; // 진행 중 인생 포기 처리는 회원 쪽 SQL 을 같이 씀
+	private final OnlineTracker online;
 
-	public AdminMemberService(AdminMemberDAO dao, MemberDAO memberDAO) {
+	public AdminMemberService(AdminMemberDAO dao, MemberDAO memberDAO, OnlineTracker online) {
 		this.dao = dao;
 		this.memberDAO = memberDAO;
+		this.online = online;
 	}
 
 	// ===== 회원 목록 =====
@@ -41,12 +46,19 @@ public class AdminMemberService {
 		cond.put("start", (page - 1) * SIZE);
 		cond.put("end", page * SIZE);
 
-		// 3. 화면에 보낼 상자
+		// 3. 이 페이지 회원들의 접속 상태를 Redis 에서 한 번에 확인
+		List<AdminMemberDTO> list = dao.selectMembers(cond);
+		Set<Integer> onlineIds = online.onlineOf(list.stream().map(AdminMemberDTO::getMemberId).toList());
+		for (AdminMemberDTO m : list) {
+			m.setOnline(onlineIds.contains(m.getMemberId()));
+		}
+
+		// 4. 화면에 보낼 상자
 		Map<String, Object> result = new HashMap<>();
 		result.put("total", dao.countMembers(cond));
 		result.put("page", page);
 		result.put("size", SIZE);
-		result.put("list", dao.selectMembers(cond));
+		result.put("list", list);
 		return result;
 	}
 

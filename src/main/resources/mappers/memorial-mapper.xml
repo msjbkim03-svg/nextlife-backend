@@ -172,14 +172,6 @@
 		UPDATE MEMORIAL_POST SET TRIBUTE_COUNT = NVL(TRIBUTE_COUNT, 0) + 1 WHERE POST_ID = #{postId}
 	</update>
 
-	<delete id="deleteTribute" parameterType="map">
-		DELETE FROM MEMORIAL_TRIBUTE WHERE POST_ID = #{postId} AND MEMBER_ID = #{memberId}
-	</delete>
-
-	<update id="minusTributeCount" parameterType="int">
-		UPDATE MEMORIAL_POST SET TRIBUTE_COUNT = GREATEST(NVL(TRIBUTE_COUNT, 0) - 1, 0) WHERE POST_ID = #{postId}
-	</update>
-
 	<update id="plusViewCount" parameterType="int">
 		UPDATE MEMORIAL_POST SET VIEW_COUNT = VIEW_COUNT + 1 WHERE POST_ID = #{postId}
 	</update>

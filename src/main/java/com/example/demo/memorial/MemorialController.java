@@ -91,11 +91,20 @@ public class MemorialController {
 
 	@PostMapping("/{lifeId}/open")
 	public ResponseEntity<Map<String, Object>> open(@PathVariable int lifeId, @RequestAttribute("memberId") String memberId,
-			@RequestBody Map<String, String> body) {
+			@RequestBody Map<String, Object> body) {
 		// 거의 동시에 두 번 눌러도 서비스가 DB UNIQUE(LIFE_ID) 에러를 "이미 열린 추모관이에요." 로 바꿔 줌
-		String error = service.open(lifeId, Integer.parseInt(memberId), body.get("message"));
+		Object msg = body.get("message");
+		String error = service.open(lifeId, Integer.parseInt(memberId), msg instanceof String m ? m : null, finalWorkOf(body));
 		if (error != null) return ResponseEntity.badRequest().body(Map.of("message", error));
 		return ResponseEntity.ok(Map.of("message", "추모관을 열었어요."));
+	}
+
+	// {"finalWork": 3} → 3, 없거나 null·숫자 아님 → null (= 작별 장면). 소수·큰 수는 -1 로 바꿔 서비스가 거절
+	private static Integer finalWorkOf(Map<String, Object> body) {
+		Object v = body.get("finalWork");
+		if (!(v instanceof Number n)) return null;
+		double d = n.doubleValue();
+		return (d == Math.floor(d) && d >= 0 && d < 1000) ? n.intValue() : -1;
 	}
 
 	// 본인 추모관 글 닫기(삭제) — 달린 방명록·촛불 기록도 함께 삭제

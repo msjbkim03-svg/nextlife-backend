@@ -191,7 +191,13 @@ public class EventService {
 		if (e.getExcludedExpId() != null && expIds.contains(e.getExcludedExpId())) {
 			return false;
 		}
-		// 3. 한 번만 일어나는 이벤트인데 이미 겪었으면 탈락
+		// 3. 부모님이 모두 떠나신 뒤에는 부모님 이벤트(LE_PARENT_ 로 시작: 병환·간병·별세 등) 탈락
+		//    (12/21 플레이 확인: 2022년 화재로 두 분 다 별세했는데 2033년에 '부모님 병환'이 나옴)
+		//    ※ 그해 떠나실 분을 엔진이 정하는 별세(MOTHER·FATHER·SAMEYEAR)는 ID로 바로 가져와서 여기를 안 거침
+		if (e.getEventId() != null && e.getEventId().startsWith("LE_PARENT_") && expIds.contains("STATE_NO_PARENTS")) {
+			return false;
+		}
+		// 4. 한 번만 일어나는 이벤트인데 이미 겪었으면 탈락
 		if ("Y".equals(e.getIsOnce())) {
 			for (String exp : expIds) {
 				if (exp.equals(e.getEventId()) || exp.startsWith(e.getEventId() + "_")) {
@@ -342,6 +348,9 @@ public class EventService {
 		}
 		if (bothParents(life)) {
 			states.add("STATE_BOTH_PARENTS"); // 부모님 두 분 다 살아 계심 (사고로 함께 별세 조건)
+		}
+		if ("N".equals(life.getParentAlive())) {
+			states.add("STATE_NO_PARENTS"); // 부모님 두 분 다 떠나심 → 부모님 병환·간병 같은 이벤트 안 나옴 (passExp)
 		}
 		// 부모님 집에 사는 미혼 직장인 → 독립할까? (LE_INDEPEND)
 		// 내 집(HOUSE)이 있거나 이미 독립(INDEP)했으면 제외

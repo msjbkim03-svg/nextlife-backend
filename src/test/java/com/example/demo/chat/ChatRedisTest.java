@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.example.demo.TestRedis;
+import com.example.demo.auth.AccessBlacklist;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
@@ -59,8 +60,9 @@ class ChatRedisTest {
 		}));
 		storeA = new ChatPresenceStore(t.redis, "nodeA", false);
 		storeB = new ChatPresenceStore(t.redis, "nodeB", false);
-		a = new ChatService(dao, jwt, memberDAO, storeA, mock(SanctionService.class));
-		b = new ChatService(dao, jwt, memberDAO, storeB, mock(SanctionService.class));
+		AccessBlacklist bl = new AccessBlacklist(t.redis, jwt);
+		a = new ChatService(dao, jwt, memberDAO, storeA, bl, mock(SanctionService.class));
+		b = new ChatService(dao, jwt, memberDAO, storeB, bl, mock(SanctionService.class));
 	}
 
 	@AfterEach
@@ -83,7 +85,8 @@ class ChatRedisTest {
 		p.setDir("left");
 		p.setClientId("client-" + id);
 		Map<String, String> costume = new HashMap<>();
-		costume.put("hair", "h1");
+		costume.put("hair", "HAIR_02");
+		costume.put("top", "<img onerror=x>"); // 이상한 값 → 서버가 버림 (12/21)
 		costume.put("hat", null);
 		p.setCostume(costume);
 		return p;
@@ -110,7 +113,7 @@ class ChatRedisTest {
 		assertThat(p1.getGender()).isEqualTo("F");
 		assertThat(p1.getDir()).isEqualTo("left");
 		assertThat(p1.getX()).isEqualTo(30.0);
-		assertThat(p1.getCostume()).containsEntry("hair", "h1").containsEntry("hat", null);
+		assertThat(p1.getCostume()).containsEntry("hair", "HAIR_02").doesNotContainKey("top").doesNotContainKey("hat");
 		assertThat(p1.getPlaceSeq()).isLessThan(fromB.get(1).getPlaceSeq());
 	}
 
@@ -253,5 +256,26 @@ class ChatRedisTest {
 		assertThat(t.redis.keys("chat:s:*")).isEmpty();
 		assertThat(t.redis.opsForSet().size("chat:m:1")).isZero();
 		assertThat(t.redis.opsForSet().size("chat:k:client-1")).isZero();
+	}
+
+	@Test
+	void 마을에_있던_회원이_탈퇴하면_다시_보낸_입장에서_명단에서_빠진다() {
+		a.join("s1", "KOR", me(1, "park"));
+		assertThat(a.players("KOR")).extracting(ChatPlayerDTO::getMemberId).containsExactly(1);
+		members.get(1).setStatus("WITHDRAWN"); // 다른 탭에서 탈퇴
+		assertThat(a.join("s1", "KOR", me(1, "park"))).containsExactly("KOR"); // 명단 다시 방송
+		assertThat(a.players("KOR")).isEmpty();
+	}
+
+	@Test
+	void 탈퇴하면_마을의_그_회원_탭이_모두_빠지고_움직여도_방송되지_않는다() {
+		a.join("s1", "KOR", me(1, "park"));
+		b.join("s2", "KOR", me(1, "park")); // 다른 서버의 탭 (마지막 탭만 남음)
+		a.join("s3", "KOR", me(2, "park"));
+		ChatBroadcaster bc = org.mockito.Mockito.mock(ChatBroadcaster.class);
+		new ChatKicker(storeA, a, bc).kickMember(1);
+		assertThat(a.players("KOR")).extracting(ChatPlayerDTO::getMemberId).containsExactly(2);
+		org.mockito.Mockito.verify(bc).send(org.mockito.ArgumentMatchers.eq("/topic/chat/KOR/players"), org.mockito.ArgumentMatchers.any());
+		assertThat(b.move("s2", "KOR", me(1, "park"))).isNull(); // 남아 있던 탭이 움직여도 무시
 	}
 }

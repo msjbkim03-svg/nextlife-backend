@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.demo.auth.AuthTokens;
+import com.example.demo.auth.RefreshTokenService;
+import com.example.demo.chat.ChatKicker;
+import com.example.demo.commons.OnlineTracker;
 import com.example.demo.report.SanctionService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,11 +30,18 @@ public class MemberController {
 
 	private MemberService service;
 	private AuthTokens authTokens;
+	private RefreshTokenService refresh;
+	private OnlineTracker online;
+	private ChatKicker chatKicker;
 	private SanctionService sanctionService;
 
-	public MemberController(MemberService service, AuthTokens authTokens, SanctionService sanctionService) {
+	public MemberController(MemberService service, AuthTokens authTokens, RefreshTokenService refresh,
+			OnlineTracker online, ChatKicker chatKicker, SanctionService sanctionService) {
 		this.service = service;
 		this.authTokens = authTokens;
+		this.refresh = refresh;
+		this.online = online;
+		this.chatKicker = chatKicker;
 		this.sanctionService = sanctionService;
 	}
 
@@ -276,7 +286,7 @@ public class MemberController {
 	// 회원 탈퇴 (M06)  POST /api/members/me/withdraw
 	@PostMapping("/me/withdraw")
 	public ResponseEntity<Map<String, Object>> withdraw(@RequestAttribute("memberId") String memberId,
-			@RequestBody MemberUpdateDTO dto) {
+			@RequestBody MemberUpdateDTO dto, HttpServletResponse response) {
 		int id = Integer.parseInt(memberId);
 		boolean ok = service.withdraw(id, dto.getCurrentPassword(), dto.getGoogleCredential());
 		if (!ok) {
@@ -285,14 +295,23 @@ public class MemberController {
 					: service.isPasswordLocked(id) ? MemberService.PW_LOCK_MSG : "비밀번호가 맞지 않아요.";
 			return ResponseEntity.badRequest().body(Map.of("message", msg));
 		}
+		// (12/21) 이 회원의 Refresh 토큰을 모든 기기에서 지우고, 이 브라우저 쿠키도 지움 (예전: Redis 에 14일 남음)
+		try {
+			refresh.revokeAll(id);
+		} catch (Exception e) {
+			// Redis 가 안 돼도 탈퇴는 됨 (남은 토큰은 /api/auth/refresh 에서 탈퇴 상태라 어차피 막힘)
+		}
+		authTokens.clearCookie(response);
+		online.leave(id); // 바로 오프라인 (12/21)
+		chatKicker.kickMember(id); // 마을에 열어 둔 탭도 바로 명단에서 빼기 (12/21)
 		return ResponseEntity.ok(Map.of("message", "탈퇴했어요."));
 	}
 	
 
 	// 아이디·비밀번호 찾기 - 인증번호 보내기 (M09)  POST /api/members/find/sendCode
 	@PostMapping("/find/sendCode")
-	public ResponseEntity<Map<String, Object>> sendCode(@RequestBody MemberFindDTO dto) {
-		String error = service.sendCode(dto);
+	public ResponseEntity<Map<String, Object>> sendCode(@RequestBody MemberFindDTO dto, HttpServletRequest request) {
+		String error = service.sendCode(dto, request.getRemoteAddr()); // IP 별 1시간 10번 (12/21)
 		if(error != null) {
 			return ResponseEntity.badRequest().body(Map.of("message",error));
 		}

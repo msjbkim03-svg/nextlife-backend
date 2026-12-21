@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.example.demo.auth.AccessBlacklist;
 import com.example.demo.commons.JwtUtil;
 import com.example.demo.member.MemberDAO;
 import com.example.demo.member.MemberDTO;
@@ -35,6 +36,7 @@ public class ChatService {
 	private JwtUtil jwt;
 	private MemberDAO memberDAO;
 	private ChatPresenceStore store;
+	private AccessBlacklist blacklist;
 	private SanctionService sanctionService; // 채팅 정지 · 활동 정지 확인
 	// 같은 웹소켓 연결의 join · move · leave 가 동시에 처리돼도 꼬이지 않게 연결마다 자물쇠
 	// (한 연결은 항상 한 서버에만 붙어 있어서 이 서버 안의 자물쇠로 충분)
@@ -57,11 +59,12 @@ public class ChatService {
 	}
 
 	public ChatService(ChatDAO dao, JwtUtil jwt, MemberDAO memberDAO, ChatPresenceStore store,
-			SanctionService sanctionService) {
+			AccessBlacklist blacklist, SanctionService sanctionService) {
 		this.dao = dao;
 		this.jwt = jwt;
 		this.memberDAO = memberDAO;
 		this.store = store;
+		this.blacklist = blacklist;
 		this.sanctionService = sanctionService;
 	}
 
@@ -81,6 +84,7 @@ public class ChatService {
 		} catch (Exception e) {
 			return null;
 		}
+		if (blacklist.contains(token)) return null; // 로그아웃한 토큰 (12/21)
 		MemberDTO member = memberDAO.selectById(memberId);
 		if (member == null || !"ACTIVE".equals(member.getStatus())) return null;
 		String pv = t.getClaim("pv").asString();
@@ -164,7 +168,9 @@ public class ChatService {
 		synchronized (lockOf(sessionId)) {
 			// 이미 같은 연결·같은 나라에 입장한 같은 사람이 나이·코스튬만 갱신하는 경우 DB 재조회 없이 바로 반영
 			ChatPlayerDTO old = store.load(gid);
-			Integer tokenMemberId = jwt.memberIdOf(dto.getToken());
+			// (12/21) 로그아웃·탈퇴·비밀번호 변경한 토큰이면 null → 아래 전체 확인으로 가서 명단에서 빠짐
+			//   예전: jwt.memberIdOf 만 봐서 이미 마을에 있던 사람은 그대로 통과
+			Integer tokenMemberId = activeMemberId(dto.getToken());
 			boolean sameExisting = old != null
 					&& countryCode.equals(old.getCountryCode())
 					&& old.getMemberId() == (tokenMemberId != null ? tokenMemberId : guestIdOf(dto.getGuestToken()));
@@ -172,7 +178,7 @@ public class ChatService {
 				String prevClient = old.getClientId();
 				old.setAge(fixAge(dto.getAge()));
 				old.setGender(fixGender(dto.getGender()));
-				old.setCostume(dto.getCostume());
+				old.setCostume(fixCostume(dto.getCostume()));
 				if (dto.getClientId() != null) old.setClientId(dto.getClientId());
 				setPosition(old, dto);
 				if (prevClient != null && !prevClient.equals(old.getClientId())) {
@@ -207,6 +213,7 @@ public class ChatService {
 			dto.setCountryCode(countryCode);
 			dto.setAge(fixAge(dto.getAge()));
 			dto.setGender(fixGender(dto.getGender()));
+			dto.setCostume(fixCostume(dto.getCostume()));
 			dto.setToken(null);
 			dto.setGuestToken(null);
 			// 같은 나라·같은 장소에서 비회원→회원 전환처럼 재입장한 경우 기존 줄 선 순번 유지, 그 외엔 새 순번 발급
@@ -414,6 +421,20 @@ public class ChatService {
 		me.setX(Math.max(0, Math.min(100, pos.getX())));
 		me.setDir("left".equals(pos.getDir()) ? "left" : "right");
 		me.setWalking(pos.isWalking());
+	}
+
+	// 코스튬 값 확인 (12/21): 화면이 보낸 값을 그대로 다른 사람에게 방송하지 않게
+	// 부위는 hair·top·hat·ride 만, 값은 "부위 대문자_숫자두자리" 모양만 (예: hair → HAIR_02), 나머지는 버림
+	private Map<String, String> fixCostume(Map<String, String> costume) {
+		if (costume == null) return null;
+		Map<String, String> clean = new java.util.HashMap<>();
+		for (String part : List.of("hair", "top", "hat", "ride")) {
+			String code = costume.get(part);
+			if (code != null && code.matches(part.toUpperCase() + "_\\d{2}")) {
+				clean.put(part, code);
+			}
+		}
+		return clean;
 	}
 
 	private int fixAge(int age) {

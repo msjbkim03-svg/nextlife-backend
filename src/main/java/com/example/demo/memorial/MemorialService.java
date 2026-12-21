@@ -38,6 +38,10 @@ public class MemorialService {
 	//   memorial:view:{글번호}|m{회원번호} 또는 memorial:view:{글번호}|ip{주소}  → 하루 뒤 Redis 가 지움
 	//   서버가 여러 대여도 같이 보고, 서버를 껐다 켜도 남음
 	private static final String VIEW_KEY = "memorial:view:";
+	// 방명록 도배 막기 (12/21): 한 회원은 3초에 한 번만 (마을 채팅과 같은 3초)
+	//   memorial:cd:{회원번호} → 3초 뒤 Redis 가 지움
+	private static final String COMMENT_CD_KEY = "memorial:cd:";
+	private static final long COMMENT_CD_MS = 3000L;
 	private final StringRedisTemplate redis;
 
 	public MemorialService(MemorialDAO dao, EngineService engineService, ResultService resultService,
@@ -133,6 +137,16 @@ public class MemorialService {
 		}
 	}
 
+	// 3초 안에 처음 쓰는 거면 true (Redis 가 안 되면 막지 않고 true)
+	private boolean firstCommentIn3s(int memberId) {
+		try {
+			return Boolean.TRUE.equals(redis.opsForValue()
+					.setIfAbsent(COMMENT_CD_KEY + memberId, "1", Duration.ofMillis(COMMENT_CD_MS)));
+		} catch (Exception e) {
+			return true;
+		}
+	}
+
 	public String open(int lifeId, int memberId, String message) {
 		MemorialRoomDTO room = dao.selectRoom(lifeId);
 		if (room == null || room.getOwnerId() == null || room.getOwnerId() != memberId) {
@@ -203,6 +217,7 @@ public class MemorialService {
 		}
 		String error = checkText(content);
 		if (error != null) return error;
+		if (!firstCommentIn3s(memberId)) return "방명록은 3초에 한 번 남길 수 있어요.";
 		dao.insertComment(room.getPostId(), memberId, content.trim());
 		return null;
 	}

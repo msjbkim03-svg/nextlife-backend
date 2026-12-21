@@ -8,6 +8,8 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.demo.auth.RefreshTokenService;
+import com.example.demo.chat.ChatKicker;
 import com.example.demo.commons.OnlineTracker;
 import com.example.demo.member.MemberDAO;
 
@@ -20,11 +22,16 @@ public class AdminMemberService {
 	private final AdminMemberDAO dao;
 	private final MemberDAO memberDAO; // 진행 중 인생 포기 처리는 회원 쪽 SQL 을 같이 씀
 	private final OnlineTracker online;
+	private final RefreshTokenService refresh;
+	private final ChatKicker chatKicker;
 
-	public AdminMemberService(AdminMemberDAO dao, MemberDAO memberDAO, OnlineTracker online) {
+	public AdminMemberService(AdminMemberDAO dao, MemberDAO memberDAO, OnlineTracker online,
+			RefreshTokenService refresh, ChatKicker chatKicker) {
 		this.dao = dao;
 		this.memberDAO = memberDAO;
 		this.online = online;
+		this.refresh = refresh;
+		this.chatKicker = chatKicker;
 	}
 
 	// ===== 회원 목록 =====
@@ -74,6 +81,14 @@ public class AdminMemberService {
 
 		if (dao.updateWithdrawn(memberId) > 0) {
 			memberDAO.abandonPlayingLife(memberId);
+			// (12/21) 스스로 탈퇴할 때처럼 Refresh 토큰을 모든 기기에서 지우고 바로 오프라인
+			try {
+				refresh.revokeAll(memberId);
+			} catch (Exception e) {
+				// Redis 가 안 돼도 탈퇴는 됨 (남은 토큰은 탈퇴 상태라 어차피 막힘)
+			}
+			online.leave(memberId);
+			chatKicker.kickMember(memberId); // 마을에 있던 탭도 바로 내보냄
 		}
 		return null;
 	}

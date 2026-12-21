@@ -46,7 +46,9 @@ public class NarrateService {
 			- 역사 설명이 있으면 그중 구체적인 사실 하나를 시대 배경으로 써.
 			- 나이가 0~5세면 아기·어린아이가 직접 겪은 일로 쓰지 마. 학교·일·시위·전투처럼 아이가 할 수 없는 일은 빼고, 집안 분위기나 부모님의 걱정·생활 변화로 써. (예: 1966년, 바깥이 어수선해지자 부모님은 아기 이름의 손을 꼭 잡고 집 밖에 잘 나가지 않았다.)
 			- 나이가 6~12세면 아이가 겪을 수 있는 일(가족, 동네, 학교)로만 써.
-			- 이름을 넣어 3인칭 과거형으로 써.
+			- 이름을 넣어 3인칭 과거형으로 써. 이름은 정보에 적힌 그대로 한 글자도 바꾸지 마.
+			- 역사 설명 속 정책·제도가 그해에 처음 생긴 일이 아니면 그해에 '시행했다'처럼 쓰지 말고, 이어지던 분위기로 써. 정보에 없는 연도는 쓰지 마.
+			- 띄어쓰기와 맞춤법을 지켜.
 			- 따옴표, 제목, 설명 없이 문장만 출력해.
 			""";
 
@@ -160,6 +162,12 @@ public class NarrateService {
 				log.warn("C11 AI 서술 응답이 비었거나 너무 김, 기본 문구 사용 ({})", eventId);
 				return;
 			}
+			// 12/21 점검: AI가 주인공 이름을 바꿔 씀 ('후구이란' → '후구이롄') → 이름이 없으면 기본 문구 그대로
+			String name = nameOf(prompt);
+			if (name != null && !hasName(text, name)) {
+				log.warn("C11 AI 서술에 주인공 이름이 없음, 기본 문구 사용 ({}): {}", eventId, text);
+				return;
+			}
 			text = text + (suffix == null ? "" : suffix); // 엔진이 덧붙인 문장 되살리기
 			int updated = eDAO.updateNarration(logId, text);
 			if (updated > 0) {
@@ -234,6 +242,27 @@ public class NarrateService {
 				""".formatted(life.getName(), "M".equals(life.getGender()) ? "남성" : "여성", age, year,
 				country == null ? life.getCurrentCountry() : country, status, family, r.getTitle(), r.getLogText(),
 				effects, desc == null ? "없음" : desc);
+	}
+
+	// 질문(buildInfo)의 '이름: ○○' 줄에서 주인공 이름 꺼내기
+	private static String nameOf(String prompt) {
+		for (String line : prompt.split("\n")) {
+			String l = line.trim();
+			if (l.startsWith("이름:")) {
+				String n = l.substring(3).trim();
+				return n.isEmpty() ? null : n;
+			}
+		}
+		return null;
+	}
+
+	// 이름 전체, 또는 띄어 쓰는 이름의 첫 낱말(2자 이상)이 들어 있으면 통과 ('쑤니사 텅디' → '쑤니사의 아버지'는 괜찮음)
+	private static boolean hasName(String text, String name) {
+		if (text.contains(name)) {
+			return true;
+		}
+		int sp = name.indexOf(' ');
+		return sp >= 2 && text.contains(name.substring(0, sp));
 	}
 
 	// 응답 정리: 줄바꿈·따옴표 제거, 비었거나 너무 길면 실패로 보고 기본 문구 사용

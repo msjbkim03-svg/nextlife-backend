@@ -191,7 +191,13 @@ public class EventService {
 		if (e.getExcludedExpId() != null && expIds.contains(e.getExcludedExpId())) {
 			return false;
 		}
-		// 3. 한 번만 일어나는 이벤트인데 이미 겪었으면 탈락
+		// 3. 부모님이 모두 떠나신 뒤에는 부모님 이벤트(LE_PARENT_ 로 시작: 병환·간병·별세 등) 탈락
+		//    (12/21 플레이 확인: 2022년 화재로 두 분 다 별세했는데 2033년에 '부모님 병환'이 나옴)
+		//    ※ 그해 떠나실 분을 엔진이 정하는 별세(MOTHER·FATHER·SAMEYEAR)는 ID로 바로 가져와서 여기를 안 거침
+		if (e.getEventId() != null && e.getEventId().startsWith("LE_PARENT_") && expIds.contains("STATE_NO_PARENTS")) {
+			return false;
+		}
+		// 4. 한 번만 일어나는 이벤트인데 이미 겪었으면 탈락
 		if ("Y".equals(e.getIsOnce())) {
 			for (String exp : expIds) {
 				if (exp.equals(e.getEventId()) || exp.startsWith(e.getEventId() + "_")) {
@@ -222,6 +228,15 @@ public class EventService {
 			String id = (String) row.get("EXP_ID");
 			int askedAge = ((Number) row.get("AGE")).intValue();
 			if (id.startsWith(eventId + "_") && age - askedAge < cooldown)
+				return true;
+		}
+		return false;
+	}
+
+	// 최근 MAX_COOLDOWN 년 안에 같은 일반 이벤트를 겪었는지 (일반 이벤트는 경험 ID = 이벤트 ID)
+	private boolean hadRecently(String eventId, List<Map<String, Object>> recentExps, int age) {
+		for (Map<String, Object> row : recentExps) {
+			if (eventId.equals(row.get("EXP_ID")) && age - ((Number) row.get("AGE")).intValue() < MAX_COOLDOWN)
 				return true;
 		}
 		return false;
@@ -342,6 +357,9 @@ public class EventService {
 		}
 		if (bothParents(life)) {
 			states.add("STATE_BOTH_PARENTS"); // 부모님 두 분 다 살아 계심 (사고로 함께 별세 조건)
+		}
+		if ("N".equals(life.getParentAlive())) {
+			states.add("STATE_NO_PARENTS"); // 부모님 두 분 다 떠나심 → 부모님 병환·간병 같은 이벤트 안 나옴 (passExp)
 		}
 		// 부모님 집에 사는 미혼 직장인 → 독립할까? (LE_INDEPEND)
 		// 내 집(HOUSE)이 있거나 이미 독립(INDEP)했으면 제외
@@ -489,6 +507,14 @@ public class EventService {
 			GameEventDTO e = pickEvent(t, age, life.getGender(), life.getWealthClass(), expIds);
 			if (e == null)
 				continue; // 조건 맞는 이벤트 없음
+			// 상장·표창·합격 같은 좋은 소식(LE_SUCCESS_)은 5년 안에 같은 일이 다시 나오지 않게
+			// (12/21 점검: 47세·49세에 '사내 표창식' 두 번)
+			if (e.getEventId() != null && e.getEventId().startsWith("LE_SUCCESS_") && hadRecently(e.getEventId(), recentExps, age))
+				continue;
+			// 이미 아이가 있으면 '우리도 아이를 키워 볼 때가 된 걸까'(자녀 계획)는 묻지 않음
+			// (12/21 점검: 첫아이가 태어난 해에 자녀 계획 이야기가 나왔음)
+			if (e.getEventId() != null && e.getEventId().startsWith("LE_CHILD_PLAN") && life.getChildCount() > 0)
+				continue;
 			if ("Y".equals(e.getIsChoice())) {
 				if (hasChoice || askedRecently(e.getEventId(), recentExps, age))
 					continue; // 이미 선택 이벤트가 있거나, 최소 간격이 안 지난 이벤트면 건너뜀

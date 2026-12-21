@@ -791,6 +791,14 @@ public class EngineService {
 	private static final java.util.Set<String> SURNAME_CC = java.util.Set.of("KOR", "PRK", "CHN", "TWN", "HKG", "MAC", "VNM", "JPN", "SGP");
 
 	// [성, 이름] 나누기: 띄어 쓴 이름은 첫 낱말, 붙여 쓴 한·중 이름은 첫 글자
+	// 부르는 이름: 성 쓰는 나라는 성을 뺀 이름, 띄어 쓰는 이름은 첫 낱말, 나머지는 전체
+	private static String givenOf(String full, String cc) {
+		if (SURNAME_CC.contains(cc)) {
+			return splitName(full)[1];
+		}
+		return full.indexOf(' ') > 0 ? full.substring(0, full.indexOf(' ')) : full;
+	}
+
 	private static String[] splitName(String full) {
 		if (full == null) {
 			return new String[] { "", "" };
@@ -1102,6 +1110,15 @@ public class EngineService {
 			String cc = life.getBirthCountry();
 			String dadName = "M".equals(life.getGender()) ? life.getName() : f.spouse;
 			java.util.Set<String> usedNames = new java.util.HashSet<>(); // 형제끼리 같은 이름이 나오지 않게 (11/25 엔딩 크레딧에서 '자녀 요가 수리야디'가 두 번 나옴)
+			// 부모 이름(나·배우자)과도 겹치지 않게 (12/21 점검: 남편 허즈창의 아이 이름이 '즈창' → 아이도 허즈창)
+			String momName = "M".equals(life.getGender()) ? f.spouse : life.getName();
+			java.util.Set<String> parentGiven = new java.util.HashSet<>();
+			for (String pn : new String[] { dadName, momName }) {
+				if (pn != null) {
+					usedNames.add(pn);
+					parentGiven.add(givenOf(pn, cc));
+				}
+			}
 			for (int i = 0; i < life.getChildCount(); i++) {
 				String sex = r.nextDouble() < 0.51 ? "M" : "F";
 				String nm = null;
@@ -1115,7 +1132,7 @@ public class EngineService {
 							nm = nm.substring(0, nm.indexOf(' ')) + dadName.substring(dadName.lastIndexOf(' '));
 						}
 					}
-					if (nm == null || usedNames.add(nm)) {
+					if (nm == null || (!parentGiven.contains(givenOf(nm, cc)) && usedNames.add(nm))) {
 						break; // 처음 나온 이름이면 그대로 (겹치면 다시 뽑음, 8번까지)
 					}
 				}
@@ -1891,6 +1908,10 @@ public class EngineService {
 			} else {
 				life.setDeathCause(deathCause(life));
 			}
+			// 첫해에 떠난 아기: 아직 기록이 한 줄도 없어 인생 기록·추모관이 텅 비었음 (12/21) → 집안 소개 줄만은 남김
+			if (life.getCurrentAge() == 0) {
+				saveEventLog(life, 0, null, null, homeLine(life, stat));
+			}
 			finalResult(life);
 			// 재산이 어떻게 나뉘었는지: 화면에선 사망 줄 뒤에 (eventType INHERIT)
 			String inh = inheritText(life);
@@ -2166,6 +2187,32 @@ public class EngineService {
 		return n + ("GRAD".equals(level) ? "을" : "를");
 	}
 
+	// 일상 문장용 자녀 정보 (가족 칸과 같은 계산): 살아 있는 자녀 나이들 + 가장 큰 손주 나이 (손주 없으면 -1)
+	//   자녀가 없거나 계산이 안 되면 null → EngineStory 가 예전처럼 자녀 수만 봄
+	private EngineStory.Kids storyKids(LifeDTO life, CountryStatDTO stat) {
+		if (life.getChildCount() <= 0) {
+			return null;
+		}
+		try {
+			List<Integer> ages = new ArrayList<>();
+			int grandMax = -1;
+			for (FamilyMemberDTO m : family(life, stat)) {
+				if (("아들".equals(m.getRole()) || "딸".equals(m.getRole())) && m.isAlive() && m.getAge() != null) {
+					ages.add(m.getAge());
+				} else if ("손주".equals(m.getRole()) && m.getInfo() != null) {
+					// '3명 · 0·2·5세' / '7명 · 0~12세' → 맨 끝 숫자가 가장 큰 손주 나이 (나이순 정렬)
+					java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(\\d+)세").matcher(m.getInfo());
+					if (mt.find()) {
+						grandMax = Integer.parseInt(mt.group(1));
+					}
+				}
+			}
+			return new EngineStory.Kids(ages, grandMax);
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
 	// 그해 일상 문장 (EngineStory) + 경조사·살림 비용 차감 (금액은 한국 체감 원으로 붙임)
 	//   경조사비 = 중위 소득 × 비율 × spendScale (내 벌이에 따라 0.5~2배)
 	//   빚이 있거나 벌이·재산이 없으면 EngineStory 가 돈 안 드는 문장(음식 준비를 거듦 등)을 고름
@@ -2191,7 +2238,7 @@ public class EngineService {
 				}
 			}
 		}
-		for (EngineStory.Story st : EngineStory.year(life, age, already, random, sibNow, sibYounger)) {
+		for (EngineStory.Story st : EngineStory.year(life, age, already, random, sibNow, sibYounger, storyKids(life, stat))) {
 			String text = st.text;
 			if (st.cost > 0 && age >= 18) {
 				double k = spendScale(life, med);
@@ -3765,7 +3812,9 @@ public class EngineService {
 					life.setJobYears(0);
 					addExperience(life, job.getJobId()); // 직업 경험 (C05)
 					// 인생 기록 (EVENT_ID는 비워 둠: LIFE_EVENT_LOG.EVENT_ID는 빈 값 허용)
-					String reText = "모아 둔 돈이 바닥을 보여 " + job.getJobName() + " 일을 다시 시작했다.";
+					// 직업 이름의 괄호 설명은 빼고, '다시'는 일하러 나간 것에 붙임 (12/21: 해 본 적 없는 '소농 (자급 농사) 일을 다시 시작했다')
+					String jn = job.getJobName().replaceAll("\\s*\\(.*?\\)", "");
+					String reText = "모아 둔 돈이 바닥을 보여 다시 일을 구했다. " + jn + " 일을 시작했다.";
 					saveEventLog(life, Math.max(0, age - 1), null, null, reText);
 					addYearNote(life, reText);
 				}
@@ -4358,7 +4407,24 @@ public class EngineService {
 		String name = petNameClean(typed);
 		if (name.isEmpty()) {
 			String[] pool = PET_NAMES.getOrDefault(life.getCurrentCountry(), PET_NAMES.get("_"));
-			name = pool[random.nextInt(pool.length)];
+			// 먼저 떠난 반려동물과 이름이 겹치지 않게 (12/21 점검: 햄스터 루나가 떠난 뒤 들인 강아지도 루나)
+			List<String> logs = new ArrayList<>();
+			try {
+				for (EventLogDTO g : engineDao.selectEventLogs(life.getLifeId())) {
+					if (g.getLogText() != null) {
+						logs.add(g.getLogText());
+					}
+				}
+			} catch (RuntimeException e) {
+				// 기록을 못 읽으면 그냥 뽑음
+			}
+			for (int t = 0; t < 12; t++) {
+				name = pool[random.nextInt(pool.length)];
+				String nm = name;
+				if (logs.stream().noneMatch(x -> x.contains(" " + iga(nm) + " 새 가족") || x.contains("이름은 " + nm))) {
+					break;
+				}
+			}
 		}
 		int[] r = PET_LIFE.getOrDefault(kind, PET_LIFE.get("c"));
 		int span = r[0] + random.nextInt(r[1] - r[0] + 1);
@@ -5074,16 +5140,23 @@ public class EngineService {
 			c.gap = (meM ? -1 : 1) * (1 + r.nextInt(4)) + (r.nextDouble() < 0.25 ? (meM ? 3 : -3) : 0);
 			c.job = parentJob(r, Math.max(2, c.q), "Y".equals(life.getIsUrban()), life.getBirthYear() + 25, "F".equals(sg));
 		}
+		// 만났을 때 상대가 너무 어리지 않게: 내가 18세 이상이면 상대도 18세 이상, 18세 전이면 많아야 한 살 아래
+		//   (12/21 점검: 17세에 만난 사람이 13세 → 20세에 결혼한 상대가 16세로 나왔음)
+		Integer at = engState(life).meetAge.get(k);
+		if (at != null) {
+			int minAge = at >= 18 ? 18 : at - 1;
+			c.gap = Math.max(c.gap, minAge - at);
+		}
 		return c;
 	}
 
 	// 지금 만나는 사람을 배우자 자리에 (famSeed 를 쓰는 곳 모두 같은 사람)
 	private void syncSpouse(LifeDTO life, FamSeed f) {
 		int k = engState(life).candK;
-		if (f.spouseK == k) {
-			return;
-		}
 		Cand c = cand(life, f, k);
+		if (f.spouseK == k && f.spouseGap == c.gap) {
+			return; // 이미 같은 사람·같은 나이 (첫 만남 상대도 나이를 바로잡은 값으로 맞춤)
+		}
 		f.spouse = c.name;
 		f.spouseGap = c.gap;
 		f.spouseJob = c.job;
@@ -5103,11 +5176,11 @@ public class EngineService {
 	private String candLine(LifeDTO life, CountryStatDTO stat, boolean proposal) {
 		FamSeed f = famSeed(life, stat);
 		Cand c = cand(life, f, engState(life).candK);
-		int sa = Math.max(18, life.getCurrentAge() + c.gap);
+		int sa = Math.max(15, life.getCurrentAge() + c.gap); // 나이는 cand 에서 바로잡음 (18세 전 만남이면 또래 학생)
 		String sex = "M".equals(life.getGender()) ? "여성" : "남성";
 		double rate = SPOUSE_RATE.getOrDefault(c.job, 1.0)
 				* (0.85 + new java.util.SplittableRandom(life.getLifeId() * 31L + 7 + engState(life).candK * 13L).nextDouble() * 0.3);
-		String job = sa < 20 ? "학생" // 스무 살 전이면 학생 (18세 상대가 '집안일'로 나왔음)
+		String job = sa < 18 ? "학생" // 18세 전이면 학생 (12/21: 19세를 '학생'으로 소개하고 같은 해 결혼 소개엔 '사무원'으로 나왔음)
 				: rate > 0 ? c.job + " (월 소득 약 " + won(life, jobPay(gdpOf(stat), rate, life.getCurrentCountry(), stat) / 12) + ")" : "집안일";
 		String t = (proposal ? "청혼한 사람은 " : "만난 사람은 ") + c.name + ", " + sa + "세 " + c.persona + " " + sex + ". 하는 일: " + job
 				+ ". 집안 형편: " + SPOON[c.q] + ".";
@@ -5121,7 +5194,14 @@ public class EngineService {
 	}
 
 	private static boolean isMeet(EventResultDTO e) {
-		return e.getEventId() != null && e.getLogText() != null && e.getLogText().contains("마음이 통하는 사람을 만났다");
+		return e.getEventId() != null && e.getLogText() != null && meetText(e.getEventId(), e.getLogText());
+	}
+
+	// '새로운 만남' 기록인지: 첫 만남 문장 + 두 번째부터의 문장(EventService: '한동안 닫아 두었던 마음에 다시 누군가가 들어왔다')
+	//   12/21 플레이 점검: 두 번째 문장을 못 알아봐서 새 사람 소개가 안 나오고, 청혼·결혼 상대가 헤어진 첫 연인으로 나왔음
+	private static boolean meetText(String eventId, String text) {
+		return "LE_LOVE_MEET".equals(eventId) || text.contains("마음이 통하는 사람을 만났다")
+				|| text.contains("다시 누군가가 들어왔다");
 	}
 
 	private static boolean isProposal(EventResultDTO e) {
@@ -5139,6 +5219,7 @@ public class EngineService {
 			out.add(e);
 			if (isMeet(e) && !s.wedFrozen) {
 				s.candK = s.meets;
+				s.meetAge.put(s.meets, life.getCurrentAge());
 				s.meets++;
 				syncSpouse(life, famSeed(life, stat));
 				String t = candLine(life, stat, false);
@@ -5344,15 +5425,142 @@ public class EngineService {
 			saveEventLog(life, age, null, null, "교실 대신 화면 속 수업이 이어졌다. 친구들 얼굴은 작은 네모 칸 안에서만 봤다.");
 		}
 		if ("ECON".equals(type) && "EMPLOYED".equals(life.getJobStatus())) {
-			boolean shop = "JOB_OWNER".equals(life.getJobId()) || (life.getJobId() != null && life.getJobId().contains("BIZ"));
+			// 노점상·상인처럼 제 장사를 하는 사람도 가게로 (12/21 점검: 노점상이 '명예퇴직 서류'를 받았음; ownWork 에 JOB_OWNER 포함)
+			boolean shop = life.getJobId() != null && life.getJobId().contains("BIZ") || ownWork(life);
 			double p = shop ? 0.10 * k : age >= 40 ? 0.08 * k : 0;
 			if (p > 0 && random.nextDouble() < p) {
 				life.setJobStatus("UNEMPLOYED");
 				life.setJobYears(0);
-				saveEventLog(life, age, null, null, shop ? "발길이 끊긴 거리에서 버티다 결국 가게 문을 닫았다."
+				// 12/21 5차: 농부·어부·목축업도 '가게 문을 닫았다'가 나와서, 가게 문장은 장사하는 사람만
+				saveEventLog(life, age, null, null, shop && (life.getJobId() != null && life.getJobId().contains("BIZ") || shopWork(life)) ? "발길이 끊긴 거리에서 버티다 결국 가게 문을 닫았다."
+						: fieldWork(life) ? "일감이 뚝 끊겨 일터에서 더는 부르지 않았다. 손에 익은 연장을 챙겨 집으로 돌아왔다."
 						: "구조조정 바람 속에 명예퇴직 서류를 받아 들었다. 오래 다닌 직장에 마지막 인사를 했다.");
 			}
 		}
+	}
+
+	// ================= 직업·나이에 맞게 문장 다듬기 (12/21 비회원 3판 점검) =================
+	//   이벤트·선택 결과 문장은 사무직을 떠올리고 쓴 것이 많아서, 저장 직전에 몇 가지 표현만 바꿈
+	//   (같은 바꾸기를 두 번 해도 결과가 같게: 바꾼 뒤 문장에는 바꿀 표현이 남지 않음)
+
+	// 제 장사·제 일을 하는 사람 (노점상·상인·농부·어부·예술가 …): '사내 표창'·'새 명함'·'명예퇴직'이 어색
+	// 직업 이름: 한 해 진행 중에는 화면용 jobName 이 비어 있을 때가 있어서 직업 번호로 찾음
+	//   (12/21 2차 점검: 배달 기사·예술가가 일자리를 잃을 때 '책상을 비웠다'가 그대로 나왔음)
+	private String jobNameOf(LifeDTO l) {
+		if (l.getJobName() != null) {
+			return l.getJobName();
+		}
+		if (l.getJobId() == null) {
+			return null;
+		}
+		try {
+			JobDTO j = findJob(l.getJobId());
+			return j == null ? null : j.getJobName();
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private boolean ownWork(LifeDTO l) {
+		if (!"EMPLOYED".equals(l.getJobStatus())) {
+			return false;
+		}
+		if ("JOB_OWNER".equals(l.getJobId())) {
+			return true;
+		}
+		String n = jobNameOf(l);
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "소상인", "농부", "농사", "농업", "농민", "농장", "목장", "소작", "자작농", "어부", "어업", "목축", "과수", "크리에이터", "예술가", "자영")
+				.anyMatch(n::contains);
+	}
+
+	// 가게·좌판을 꾸리는 사람 (노점상·상인·상점 주인): '목 좋은 자리'·'가게 문을 닫았다'가 맞는 사람 (12/21 5차)
+	private boolean shopWork(LifeDTO l) {
+		if ("JOB_OWNER".equals(l.getJobId())) {
+			return true;
+		}
+		String n = jobNameOf(l);
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "상점", "가게").anyMatch(n::contains);
+	}
+
+	// 책상 없이 몸으로 일하는 사람 (제 일 포함): '책상을 비웠다'·'사원증 반납'이 어색
+	private boolean fieldWork(LifeDTO l) {
+		if (ownWork(l)) {
+			return true;
+		}
+		String n = jobNameOf(l);
+		return n != null && java.util.stream.Stream.of("노동자", "미화원", "청소", "짐꾼", "날품", "일용", "건설", "광부", "목수", "용접", "배관",
+				"미용", "재봉", "봉제", "운전", "기사", "배달", "택배", "가사", "경비", "요리", "조리", "정비", "수리", "공예", "군인")
+				.anyMatch(n::contains);
+	}
+
+	private static final java.util.regex.Pattern KID_CAL = java.util.regex.Pattern
+			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (\\S+?)(이라고|라고) 적어 두었다\\.");
+	private static final java.util.regex.Pattern ACUTE_CAL = java.util.regex.Pattern
+			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (뇌졸중|심장마비|심근경색|뇌출혈)(이라고|라고) 적어 두었다\\.");
+	private static final java.util.regex.Pattern DEMENTIA_CAL = java.util.regex.Pattern
+			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 치매라고 적어 두었다\\.");
+	private static final java.util.regex.Pattern KID_ASK = java.util.regex.Pattern.compile("진단서를 받아 든 .+? 그 말을 두 번 되물었다");
+
+	private String fitText(LifeDTO life, int age, String t) {
+		// 1. 일자리 잃은 문장: 몸으로 일하는 사람에겐 책상·사원증 대신 일터
+		//    (12/21 점검: 어부가 '상자 하나에 다 들어가는 짐을 안고 책상을 비웠다')
+		if (fieldWork(life) || "UNEMPLOYED".equals(life.getJobStatus()) && fieldJobName(life)) {
+			t = t.replace("상자 하나에 다 들어가는 짐을 안고 책상을 비웠다", "쓰던 연장과 짐을 챙겨 일터를 나왔다")
+					.replace("책상을 비웠다. 상자 하나에 다 들어가는 짐이 생각보다 가벼웠다", "일터를 나왔다. 챙겨 나온 짐이 생각보다 가벼웠다")
+					.replace("사원증을 반납했다", "일터를 떠났다")
+					.replace("책상을 비웠다", "일터를 정리했다")
+					.replace("인사팀에 정식으로", "윗사람에게 정식으로") // 직장 괴롭힘 신고 (12/21: 환경미화원이 '인사팀'·'사무실')
+					.replace("사무실 공기", "일터 공기")
+					// 12/21 5차: 배달 기사·농장 주인이 '책상을 비우지 않고'·'같은 책상에 앉았다'
+					.replace("책상을 비우지 않고 몇 해 더 출근하기로 했다", "일손을 놓지 않고 몇 해 더 일하기로 했다")
+					.replace("계약직으로 다시 같은 책상에 앉았다. 월급봉투만 얇아졌다", "계약직으로 같은 일터에 다시 나갔다. 벌이만 줄었다");
+		}
+		// 2. 제 일을 하는 사람의 '사내 표창식' → 솜씨를 알아주는 손님들
+		if (ownWork(life) && t.contains("사내 표창식에서 이름이 불렸다")) {
+			t = t.replaceAll("사내 표창식에서 이름이 불렸다\\. 단상에 오르는 다리가 조금 떨렸다\\.?",
+					"솜씨가 좋다는 소문이 나 단골이 부쩍 늘었다. 일부러 찾아와 인사를 건네는 사람도 생겼다.")
+					.replace("사내 표창식에서 이름이 불렸다", "솜씨가 좋다는 소문이 나 단골이 부쩍 늘었다");
+		}
+		// 3. 일하지 않는 사람(은퇴·실직)의 '퇴근 뒤' (12/21 점검: 은퇴 8년 뒤 '퇴근 뒤 어학원에 다니며')
+		if (!"EMPLOYED".equals(life.getJobStatus())) {
+			t = t.replace("퇴근 뒤 ", "틈날 때마다 ")
+					.replace("퇴근길에 한 정거장 먼저 내려 걷기 시작했다", "저녁마다 동네를 한 바퀴씩 걷기 시작했다"); // 12/21: 은퇴 3년 뒤 '퇴근길에'
+		}
+		// 5. 갑자기 오는 병(뇌졸중·심장마비)은 '피로가 몇 달째'가 어색 → 쓰러져 실려 간 문장 (12/21: 77세 '몇 달 피로 … 뇌졸중')
+		java.util.regex.Matcher am = ACUTE_CAL.matcher(t);
+		if (am.find()) {
+			t = am.replaceFirst(java.util.regex.Matcher.quoteReplacement(
+					"갑자기 쓰러져 병원에 실려 갔다. 의사는 " + am.group(1) + am.group(2) + " 했다."));
+		}
+		// 5-1. 치매는 스스로 달력에 적는 모습이 어색 → 가족 손에 이끌려 (12/21 2차 점검: 88세 '달력 한구석에 치매라고')
+		t = DEMENTIA_CAL.matcher(t).replaceFirst("기억이 자꾸 흐려져 가족 손에 이끌려 병원에 갔다. 의사는 치매라고 했다.");
+		// 6. 부모님 중 한 분만 계시면 '부모님' → '어머니'·'아버지' (일상 문장과 같은 규칙, 이벤트 문장에도)
+		//    (12/21: 어머니가 떠나신 6년 뒤 '이제 부모님 품을 떠날 때일까', 아버지가 안 계신데 '고향의 부모님 가게')
+		//    두 분 다 떠나셨으면(부모 생존 N) 바꾸지 않음: '부모님이 남긴 재산' 같은 별세 문장은 그대로
+		if (!"N".equals(life.getParentAlive())) {
+			t = EngineStory.parentWord(life, t);
+		} else {
+			// 6-1. 독립을 고민하던 해에 남은 한 분마저 떠나심 (12/21 5차: 어머니·아버지 다 별세한 해에 '부모님이 차려 주는 아침밥')
+			t = t.replace("부모님이 차려 주는 아침밥을 조금 더 먹기로 하고", "부모님이 떠나신 빈집에 그대로 머물기로 하고");
+		}
+		// 4. 어린아이가 직접 병원 결과를 적고 되묻는 문장 → 부모님·어른들 쪽에서 (12/21 점검: 3살이 달력에 '홍역'이라고 적음)
+		if (age <= 12) {
+			java.util.regex.Matcher m = KID_CAL.matcher(t);
+			if (m.find()) {
+				t = m.replaceFirst(java.util.regex.Matcher.quoteReplacement(
+						"기운 없이 늘어지는 날이 이어지자 어른들 손에 이끌려 병원에 갔다. 의사는 " + m.group(1) + m.group(2) + " 했다."));
+			}
+			t = KID_ASK.matcher(t).replaceFirst("곁에 있던 어른들이 그 말을 두 번 되물었다");
+		}
+		return t;
+	}
+
+	// 일자리를 잃은 해에는 jobStatus 가 이미 UNEMPLOYED 라 직업 이름으로 봄 (이름이 남아 있으면)
+	private boolean fieldJobName(LifeDTO l) {
+		String n = jobNameOf(l);
+		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "농부", "농사", "농업", "농민", "농장", "목장", "소작", "자작농", "어부", "어업", "목축", "노동자", "미화원", "청소", "짐꾼",
+				"날품", "일용", "건설", "광부", "목수", "용접", "배관", "미용", "재봉", "봉제", "운전", "기사", "배달", "가사", "경비", "요리", "정비")
+				.anyMatch(n::contains);
 	}
 
 	private static boolean soldier(LifeDTO l) {
@@ -5382,6 +5590,9 @@ public class EngineService {
 	// 이벤트 결과 하나를 인생에 반영 (일반 이벤트, 고른 선택지 공통)
 	// age: 이벤트가 일어난 나이, choiceId: 선택지 번호 (일반 이벤트는 null)
 	private void applyEvent(LifeDTO life, EventResultDTO e, int age, Integer choiceId) {
+		if (e.getLogText() != null) {
+			e.setLogText(fitText(life, age, e.getLogText())); // 직업·나이에 안 맞는 표현 고치기 (AI 서술 기본 문구도 고친 문장으로)
+		}
 		String baseText = e.getLogText(); // C11 비동기: 아래에서 장례비·금액 등을 덧붙이기 전 기본 문구
 		// 5세 이하 아이가 겪은 역사 사건(전쟁·기근 …): 무슨 일인지 다 알지 못해 행복은 1/3만,
 		//   피난·굶주림으로 몸은 상하니 건강은 70% (11/23 동현님: 아기 행복·건강이 너무 크게 떨어짐)
@@ -5517,6 +5728,7 @@ public class EngineService {
 		}
 
 		private int saveEventLog(LifeDTO life, int age, String eventId, Integer choiceId, String text, boolean ai) {
+			text = text == null ? null : fitText(life, age, text); // 이미 고친 문장은 그대로 (같은 바꾸기를 두 번 해도 결과가 같음)
 			EventLogDTO log = new EventLogDTO();
 			log.setLifeId(life.getLifeId());
 			log.setAge(age);
@@ -6676,6 +6888,7 @@ public class EngineService {
 	private static class EngState {
 		final Map<String, Integer> done = new HashMap<>();
 		int meets;          // 결혼 전 '새로운 만남' 횟수 (인생 기록으로 되살림)
+		final Map<Integer, Integer> meetAge = new HashMap<>(); // k번째 만남을 한 내 나이 (상대 나이 바로잡기, 인생 기록으로 되살림)
 		// 습관·돈 약속 - 인생 기록 문장으로 되살림 (OWNS 400바이트, C06-6)
 		boolean smoker, alc, gamb, lotto;
 		Integer lottoAt;
@@ -6761,8 +6974,9 @@ public class EngineService {
 			for (EventLogDTO g : love) {
 				String lt = g.getLogText();
 				String id = g.getEventId();
-				if (lt.contains("마음이 통하는 사람을 만났다") && !s.wedFrozen) {
+				if (meetText(id, lt) && !s.wedFrozen) {
 					s.candK = s.meets;
+					s.meetAge.put(s.meets, g.getAge());
 					s.meets++;
 				}
 				if (lt.contains("결혼식을 올렸다")) {
@@ -6837,7 +7051,7 @@ public class EngineService {
 				}
 				if (t.startsWith("일을 줄여 시간제로 몇 해 더") || t.startsWith("몇 해 더 일하기로 했다") || t.startsWith("은퇴하지 않고 몇 해 더")
 						|| t.startsWith("정년 뒤 계약직으로")
-						|| t.startsWith("주 사흘만 나가는 시간제로") || t.startsWith("책상을 비우지 않고 몇 해 더") || t.startsWith("정년 퇴임식을 마치고도 계약직으로")) { // 12/16 새 문장
+						|| t.startsWith("주 사흘만 나가는 시간제로") || t.startsWith("책상을 비우지 않고 몇 해 더") || t.startsWith("일손을 놓지 않고 몇 해 더") || t.startsWith("정년 퇴임식을 마치고도 계약직으로")) { // 12/16 새 문장
 					s.retUntil = g.getAge() + 5;
 				}
 				if (t.contains("내 집을 마련했다")) {
@@ -7993,7 +8207,11 @@ public class EngineService {
 			life.setIncomeRate(life.getIncomeRate() * up);
 			JobDTO cur = life.getJobId() == null ? null : findJob(life.getJobId());
 			// 11/26 최종 점검: '직장을 옮겼다. 하는 일은 ○○ 그대로다'가 이직을 안 한 것처럼 읽혀서, 옮긴 것·같은 일·오른 벌이를 함께
-			text = "조건이 더 나은 곳으로 옮겨 새 명함을 받았다."
+			// 노점상에게 '새 명함'이 어색 / 12/21: 농장 일꾼·가사도우미도 '새 명함'
+			// 12/21 5차: 목축업에 '목이 좋은 자리' → 장사하는 사람만
+			text = (shopWork(life) ? "더 목이 좋은 자리로 옮겨 새로 시작했다."
+					: fieldWork(life) ? "조건이 더 나은 일터로 옮겼다."
+					: "조건이 더 나은 곳으로 옮겨 새 명함을 받았다.")
 					+ (cur != null ? " " + cur.getJobName() + " 일은 그대로 이어 가고," : "")
 					+ " 벌이는 " + Math.round((up - 1) * 100) + "%쯤 늘었다.";
 		} else if ("JOBCHANGE_STAY".equals(o.act) && life.getIncomeRate() != null) {
@@ -8393,8 +8611,9 @@ public class EngineService {
 			String how;
 			switch (will) {
 			case "spouse":
-				how = sp ? (kids > 0 ? "배우자가 먼저 물려받고, 나머지는 자녀들에게 갔다." : "배우자가 모두 물려받았다.")
-						: (kids > 0 ? "배우자가 먼저 떠나, 자녀들이 물려받았다." : "배우자가 먼저 떠나, 가까운 친척에게 돌아갔다.");
+				// 외동이면 '자녀', 무자녀면 배우자 단독·친척 분기
+				how = sp ? (kids == 0 ? "배우자가 모두 물려받았다." : "배우자가 먼저 물려받고, 나머지는 " + (kids == 1 ? "자녀에게" : "자녀들에게") + " 갔다.")
+						: (kids == 0 ? "배우자가 먼저 떠나, 가까운 친척에게 돌아갔다." : "배우자가 먼저 떠나, " + (kids == 1 ? "자녀가" : "자녀들이") + " 물려받았다.");
 				break;
 			case "fam":
 				how = "가족이 똑같이 나눠 가졌다.";

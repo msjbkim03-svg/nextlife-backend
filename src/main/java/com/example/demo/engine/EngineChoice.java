@@ -216,7 +216,26 @@ public class EngineChoice {
 			return true;
 		}
 		String old = OLD.get(res);
-		return old != null && t.startsWith(old);
+		if (old != null && t.startsWith(old)) {
+			return true;
+		}
+		// 저장할 때 직업·처지에 맞게 고친 문장(EngineService.fitText)도 원래 결과 문장으로 알아보게
+		String u = unfit(t);
+		return !u.equals(t) && (u.startsWith(res) || old != null && u.startsWith(old));
+	}
+
+	// fitText 가 바꾼 표현을 원래 표현으로 되돌림 (알아보기용, 기록은 바꾸지 않음)
+	private static String unfit(String t) {
+		return t.replace("쓰던 연장과 짐을 챙겨 일터를 나왔다", "상자 하나에 다 들어가는 짐을 안고 책상을 비웠다")
+				.replace("일터를 나왔다. 챙겨 나온 짐이 생각보다 가벼웠다", "책상을 비웠다. 상자 하나에 다 들어가는 짐이 생각보다 가벼웠다")
+				.replace("일터를 떠났다", "사원증을 반납했다")
+				.replace("일터를 정리했다", "책상을 비웠다")
+				.replace("윗사람에게 정식으로", "인사팀에 정식으로")
+				.replace("일터 공기", "사무실 공기")
+				.replace("일손을 놓지 않고 몇 해 더 일하기로 했다", "책상을 비우지 않고 몇 해 더 출근하기로 했다")
+				.replace("계약직으로 같은 일터에 다시 나갔다. 벌이만 줄었다", "계약직으로 다시 같은 책상에 앉았다. 월급봉투만 얇아졌다")
+				.replace("틈날 때마다 ", "퇴근 뒤 ")
+				.replace("저녁마다 동네를 한 바퀴씩 걷기 시작했다", "퇴근길에 한 정거장 먼저 내려 걷기 시작했다");
 	}
 
 	static {
@@ -241,7 +260,7 @@ public class EngineChoice {
 						.when(EngineChoice::poor)));
 		ALL.add(new Dec("WALLET", KID, 7, 14, 1, 99, EngineChoice::inSchool, "길에서 주운 지갑",
 				new String[] { "하굣길에 두툼한 지갑 하나를 주웠어요. 들여다보니 돈이 꽤 많아요." },
-				new Opt("어른에게 가져가 주인을 찾아 준다", 3, 0, 2, 0, 0, "지갑을 들고 파출소를 찾아갔다. 며칠 뒤 주인이 찾아와 몇 번이고 허리를 숙였다."),
+				new Opt("파출소에 맡겨 주인을 찾아 준다", 3, 0, 2, 0, 0, "지갑을 들고 파출소를 찾아갔다. 며칠 뒤 주인이 찾아와 몇 번이고 허리를 숙였다."),
 				new Opt("아무도 모르게 주머니에 넣는다", -3, 0, 0, 0, 0, "지갑 속 돈으로 군것질을 했다. 달콤한 맛보다 찜찜한 마음이 더 오래 남았다.")));
 		ALL.add(new Dec("POCKET", KID, 8, 15, 1, 99, l -> l.getWealthClass() >= 2, "두둑해진 주머니",
 				new String[] { "명절에 어른들께 받은 돈으로 주머니가 두둑해졌어요. 어디에 쓸까요?" },

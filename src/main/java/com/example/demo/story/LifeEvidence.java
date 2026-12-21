@@ -70,7 +70,15 @@ public class LifeEvidence {
 			sb.append("은퇴: ").append(ret).append("세 (그 뒤로는 일하지 않음)\n");
 		}
 		sb.append("결혼: ").append(marriage(r)).append(", 자녀 ").append(r.getChildCount()).append("명\n");
-		sb.append("평균 소득: 연 ").append(r.getAvgIncome()).append("달러 (구매력 기준), 아시아 소득 상위 ").append(r.getIncomeTopPct()).append("%\n");
+		if (r.getAvgIncome() != null && r.getAvgIncome() > 0) {
+			sb.append("평균 소득: 연 ").append(r.getAvgIncome()).append("달러 (구매력 기준)");
+			if (r.getIncomeTopPct() != null) {
+				sb.append(", 아시아 소득 상위 ").append(r.getIncomeTopPct()).append("%");
+			}
+			sb.append("\n");
+		} else {
+			sb.append("평균 소득: 소득 없음\n");
+		}
 		String peaks = peaks(r);
 		if (!peaks.isEmpty()) {
 			sb.append(peaks).append("\n");
@@ -529,8 +537,10 @@ public class LifeEvidence {
 		for (DecadeStatDTO s : withStats ? storyDao.selectDecadeStats(lifeId) : new ArrayList<DecadeStatDTO>()) {
 			sb.append("- ").append(s.getDecade()).append("년대 이 나라: 기대수명 ").append(round(s.getLifeExpectancy())).append("세")
 				.append(", 1인당 GDP ").append(round(s.getGdpPerCapita())).append("달러")
-				.append(", 도시 인구 ").append(round(s.getUrbanRate())).append("%")
-				.append(", 여성 1명당 출생아 ").append(s.getTfr()).append("명");
+				.append(", 도시 인구 ").append(round(s.getUrbanRate())).append("%");
+			if (s.getTfr() != null) {
+				sb.append(", 여성 1명당 출생아 ").append(s.getTfr()).append("명");
+			}
 			if ("Y".equals(s.getIsEstimated())) {
 				sb.append(" (추정값)");
 			}

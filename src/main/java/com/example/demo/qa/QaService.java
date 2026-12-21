@@ -168,7 +168,7 @@ public class QaService {
 		if (answer == null) {
 			return cited;
 		}
-		Matcher m = Pattern.compile("\\[(\\d+)\\]").matcher(answer);
+		Matcher m = Pattern.compile("\\[(\\d{1,3})\\]").matcher(answer);
 		List<Integer> nos = new ArrayList<>();
 		while (m.find()) {
 			nos.add(Integer.parseInt(m.group(1)));

@@ -43,6 +43,9 @@ public final class RealLifeTable {
 					continue;
 				}
 				String[] p = line.split(",", 4);
+				if (p.length < 4) {
+					continue;
+				}
 				String[] qs = p[3].trim().split(" ");
 				if (qs.length < 101) {
 					continue;

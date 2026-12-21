@@ -25,6 +25,9 @@ public class ResultService {
 		if (result == null) {
 			return null;
 		}
+		if (!"ENDED".equals(result.getStatus())) {
+			return result;
+		}
 		result.setYears(resultDao.selectYearLogs(lifeId));		// 능력치 그래프 (LIFE_YEAR_LOG)
 		result.setEvents(resultDao.selectEventLogs(lifeId));	// 인생 기록 전체 (LIFE_EVENT_LOG)
 		result.setQuests(resultDao.selectQuests(lifeId));		// 퀘스트 달성 여부 (LIFE_QUEST, 비회원은 빈 목록)

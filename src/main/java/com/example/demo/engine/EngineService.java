@@ -5125,16 +5125,23 @@ public class EngineService {
 			c.gap = (meM ? -1 : 1) * (1 + r.nextInt(4)) + (r.nextDouble() < 0.25 ? (meM ? 3 : -3) : 0);
 			c.job = parentJob(r, Math.max(2, c.q), "Y".equals(life.getIsUrban()), life.getBirthYear() + 25, "F".equals(sg));
 		}
+		// 만났을 때 상대가 너무 어리지 않게: 내가 18세 이상이면 상대도 18세 이상, 18세 전이면 많아야 한 살 아래
+		//   (12/21 점검: 17세에 만난 사람이 13세 → 20세에 결혼한 상대가 16세로 나왔음)
+		Integer at = engState(life).meetAge.get(k);
+		if (at != null) {
+			int minAge = at >= 18 ? 18 : at - 1;
+			c.gap = Math.max(c.gap, minAge - at);
+		}
 		return c;
 	}
 
 	// 지금 만나는 사람을 배우자 자리에 (famSeed 를 쓰는 곳 모두 같은 사람)
 	private void syncSpouse(LifeDTO life, FamSeed f) {
 		int k = engState(life).candK;
-		if (f.spouseK == k) {
-			return;
-		}
 		Cand c = cand(life, f, k);
+		if (f.spouseK == k && f.spouseGap == c.gap) {
+			return; // 이미 같은 사람·같은 나이 (첫 만남 상대도 나이를 바로잡은 값으로 맞춤)
+		}
 		f.spouse = c.name;
 		f.spouseGap = c.gap;
 		f.spouseJob = c.job;
@@ -5154,7 +5161,7 @@ public class EngineService {
 	private String candLine(LifeDTO life, CountryStatDTO stat, boolean proposal) {
 		FamSeed f = famSeed(life, stat);
 		Cand c = cand(life, f, engState(life).candK);
-		int sa = Math.max(18, life.getCurrentAge() + c.gap);
+		int sa = Math.max(15, life.getCurrentAge() + c.gap); // 나이는 cand 에서 바로잡음 (18세 전 만남이면 또래 학생)
 		String sex = "M".equals(life.getGender()) ? "여성" : "남성";
 		double rate = SPOUSE_RATE.getOrDefault(c.job, 1.0)
 				* (0.85 + new java.util.SplittableRandom(life.getLifeId() * 31L + 7 + engState(life).candK * 13L).nextDouble() * 0.3);
@@ -5197,6 +5204,7 @@ public class EngineService {
 			out.add(e);
 			if (isMeet(e) && !s.wedFrozen) {
 				s.candK = s.meets;
+				s.meetAge.put(s.meets, life.getCurrentAge());
 				s.meets++;
 				syncSpouse(life, famSeed(life, stat));
 				String t = candLine(life, stat, false);
@@ -5414,24 +5422,41 @@ public class EngineService {
 	//   (같은 바꾸기를 두 번 해도 결과가 같게: 바꾼 뒤 문장에는 바꿀 표현이 남지 않음)
 
 	// 제 장사·제 일을 하는 사람 (노점상·상인·농부·어부·예술가 …): '사내 표창'·'새 명함'·'명예퇴직'이 어색
-	private static boolean ownWork(LifeDTO l) {
+	// 직업 이름: 한 해 진행 중에는 화면용 jobName 이 비어 있을 때가 있어서 직업 번호로 찾음
+	//   (12/21 2차 점검: 배달 기사·예술가가 일자리를 잃을 때 '책상을 비웠다'가 그대로 나왔음)
+	private String jobNameOf(LifeDTO l) {
+		if (l.getJobName() != null) {
+			return l.getJobName();
+		}
+		if (l.getJobId() == null) {
+			return null;
+		}
+		try {
+			JobDTO j = findJob(l.getJobId());
+			return j == null ? null : j.getJobName();
+		} catch (RuntimeException e) {
+			return null;
+		}
+	}
+
+	private boolean ownWork(LifeDTO l) {
 		if (!"EMPLOYED".equals(l.getJobStatus())) {
 			return false;
 		}
 		if ("JOB_OWNER".equals(l.getJobId())) {
 			return true;
 		}
-		String n = l.getJobName();
+		String n = jobNameOf(l);
 		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "소상인", "농부", "농사", "농업", "농민", "소작", "자작농", "어부", "어업", "목축", "과수", "크리에이터", "예술가", "자영")
 				.anyMatch(n::contains);
 	}
 
 	// 책상 없이 몸으로 일하는 사람 (제 일 포함): '책상을 비웠다'·'사원증 반납'이 어색
-	private static boolean fieldWork(LifeDTO l) {
+	private boolean fieldWork(LifeDTO l) {
 		if (ownWork(l)) {
 			return true;
 		}
-		String n = l.getJobName();
+		String n = jobNameOf(l);
 		return n != null && java.util.stream.Stream.of("노동자", "미화원", "청소", "짐꾼", "날품", "일용", "건설", "광부", "목수", "용접", "배관",
 				"미용", "재봉", "봉제", "운전", "기사", "배달", "택배", "가사", "경비", "요리", "조리", "정비", "수리", "공예", "군인")
 				.anyMatch(n::contains);
@@ -5441,6 +5466,8 @@ public class EngineService {
 			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (\\S+?)(이라고|라고) 적어 두었다\\.");
 	private static final java.util.regex.Pattern ACUTE_CAL = java.util.regex.Pattern
 			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 (뇌졸중|심장마비|심근경색|뇌출혈)(이라고|라고) 적어 두었다\\.");
+	private static final java.util.regex.Pattern DEMENTIA_CAL = java.util.regex.Pattern
+			.compile("피로가 몇 달째 가시지 않아 병원을 찾았다\\. 결과를 듣고 온 날, .+? 달력 한구석에 치매라고 적어 두었다\\.");
 	private static final java.util.regex.Pattern KID_ASK = java.util.regex.Pattern.compile("진단서를 받아 든 .+? 그 말을 두 번 되물었다");
 
 	private String fitText(LifeDTO life, int age, String t) {
@@ -5471,6 +5498,8 @@ public class EngineService {
 			t = am.replaceFirst(java.util.regex.Matcher.quoteReplacement(
 					"갑자기 쓰러져 병원에 실려 갔다. 의사는 " + am.group(1) + am.group(2) + " 했다."));
 		}
+		// 5-1. 치매는 스스로 달력에 적는 모습이 어색 → 가족 손에 이끌려 (12/21 2차 점검: 88세 '달력 한구석에 치매라고')
+		t = DEMENTIA_CAL.matcher(t).replaceFirst("기억이 자꾸 흐려져 가족 손에 이끌려 병원에 갔다. 의사는 치매라고 했다.");
 		// 6. 부모님 중 한 분만 계시면 '부모님' → '어머니'·'아버지' (일상 문장과 같은 규칙, 이벤트 문장에도)
 		//    (12/21: 어머니가 떠나신 6년 뒤 '이제 부모님 품을 떠날 때일까', 아버지가 안 계신데 '고향의 부모님 가게')
 		//    두 분 다 떠나셨으면(부모 생존 N) 바꾸지 않음: '부모님이 남긴 재산' 같은 별세 문장은 그대로
@@ -5490,8 +5519,8 @@ public class EngineService {
 	}
 
 	// 일자리를 잃은 해에는 jobStatus 가 이미 UNEMPLOYED 라 직업 이름으로 봄 (이름이 남아 있으면)
-	private static boolean fieldJobName(LifeDTO l) {
-		String n = l.getJobName();
+	private boolean fieldJobName(LifeDTO l) {
+		String n = jobNameOf(l);
 		return n != null && java.util.stream.Stream.of("노점", "상인", "행상", "농부", "농사", "농업", "농민", "소작", "자작농", "어부", "어업", "목축", "노동자", "미화원", "청소", "짐꾼",
 				"날품", "일용", "건설", "광부", "목수", "용접", "배관", "미용", "재봉", "봉제", "운전", "기사", "배달", "가사", "경비", "요리", "정비")
 				.anyMatch(n::contains);
@@ -6816,6 +6845,7 @@ public class EngineService {
 	private static class EngState {
 		final Map<String, Integer> done = new HashMap<>();
 		int meets;          // 결혼 전 '새로운 만남' 횟수 (인생 기록으로 되살림)
+		final Map<Integer, Integer> meetAge = new HashMap<>(); // k번째 만남을 한 내 나이 (상대 나이 바로잡기, 인생 기록으로 되살림)
 		// 습관·돈 약속 - 인생 기록 문장으로 되살림 (OWNS 400바이트, C06-6)
 		boolean smoker, alc, gamb, lotto;
 		Integer lottoAt;
@@ -6902,6 +6932,7 @@ public class EngineService {
 				String id = g.getEventId();
 				if (meetText(id, lt) && !s.wedFrozen) {
 					s.candK = s.meets;
+					s.meetAge.put(s.meets, g.getAge());
 					s.meets++;
 				}
 				if (lt.contains("결혼식을 올렸다")) {

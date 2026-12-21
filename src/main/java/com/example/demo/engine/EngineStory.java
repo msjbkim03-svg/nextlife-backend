@@ -41,6 +41,48 @@ final class EngineStory {
 		}
 	}
 
+	// 자녀 정보 (가족 칸과 같은 계산, EngineService.storyKids): 살아 있는 자녀 나이들 + 가장 큰 손주 나이 (손주 없으면 -1)
+	//   12/21 플레이 점검: 44세에 첫아이를 낳은 해에 '아이 학교 발표회', 아이가 14살인데 '손주들이 들이닥쳐'가 나왔음
+	static final class Kids {
+		final List<Integer> ages;
+		final int grandMax;
+
+		Kids(List<Integer> ages, int grandMax) {
+			this.ages = ages;
+			this.grandMax = grandMax;
+		}
+	}
+
+	// 아이 나이가 맞아야 나오는 줄: 줄 번호 → {자녀 최소 나이, 최대 나이} (그 나이대 자녀가 한 명이라도 있어야 함)
+	private static final Map<String, int[]> KID_AGE = Map.of(
+			"cer_kidschool", new int[] { 7, 18 },   // 학원비·교복·수업료
+			"fam_kid_school", new int[] { 6, 15 },  // 학교 발표회
+			"fam_kid_sick", new int[] { 0, 12 },    // 이마가 불덩이
+			"fam_kid_laugh", new int[] { 3, 12 },   // 혼자 해냈다며 달려와 자랑
+			"old_visit", new int[] { 25, 200 });    // 자녀들이 번갈아 찾아와
+
+	private static boolean kidOk(String id, Kids k) {
+		if (k == null) {
+			return true; // 자녀 정보를 모르면 예전처럼 (자녀 수만 봄)
+		}
+		int[] r = KID_AGE.get(id);
+		if (r != null) {
+			for (int a : k.ages) {
+				if (a >= r[0] && a <= r[1]) {
+					return true;
+				}
+			}
+			return false;
+		}
+		if (id.equals("old_grand") || id.equals("old_grand2")) {
+			return k.grandMax >= 2; // 손주가 걸어 다닐 만큼은 커야 '들이닥쳐'·'손을 잡고'
+		}
+		if (id.equals("old_story")) {
+			return k.grandMax >= 22; // 증손주: 맏손주가 어른이 돼야
+		}
+		return true;
+	}
+
 	// 한 줄짜리 일상 문장 틀
 	private static final class Line {
 		final String id;
@@ -407,7 +449,9 @@ final class EngineStory {
 	private static final Map<Integer, Set<String>> ONCE = new ConcurrentHashMap<>();
 	private static final int RECENT_SIZE = 14;
 	// 평생 한 번만 나오는 줄
-	private static final Set<String> ONCE_IDS = Set.of("fam_maid", "fam_room", "fam_room1", "fam_clothes", "kid_academy", "kid_kinder");
+	// old_retired('출근할 곳이 없어지자 아침이 낯설었다'): 은퇴 뒤 처음 한 번만 (12/21 점검: 은퇴 30년 뒤까지 4번 나왔음)
+	private static final Set<String> ONCE_IDS = Set.of("fam_maid", "fam_room", "fam_room1", "fam_clothes", "kid_academy", "kid_kinder",
+			"old_retired");
 	// 살림 지출(exp_)은 같은 일이 8년 안에 다시 나오지 않게 (TV가 몇 해마다 고장 나지 않게)
 	private static final Map<Integer, Map<String, Integer>> LAST = new ConcurrentHashMap<>();
 	private static final int EXP_GAP = 8;
@@ -459,6 +503,10 @@ final class EngineStory {
 	}
 
 	static List<Story> year(LifeDTO life, int age, int already, Random rnd, int sibs, int younger) {
+		return year(life, age, already, rnd, sibs, younger, null);
+	}
+
+	static List<Story> year(LifeDTO life, int age, int already, Random rnd, int sibs, int younger, Kids kids) {
 		int year = life.getBirthYear() + age;
 		int want = Math.max(age <= 18 ? 2 : 1, wantLines(age, rnd) - already / 2); // 사건 2개당 일상 1줄 덜
 
@@ -483,7 +531,8 @@ final class EngineStory {
 					&& !recent.contains(line.id) && !once.contains(line.id) && line.when.test(life)
 					&& !(last.containsKey(line.id) && age - last.get(line.id) < gapOf(line))
 					&& count.getOrDefault(line.id, 0) < capOf(line)
-					&& !(sibs == 0 && SIB_IDS.contains(line.id)) && !(younger == 0 && YOUNGER_IDS.contains(line.id))) {
+					&& !(sibs == 0 && SIB_IDS.contains(line.id)) && !(younger == 0 && YOUNGER_IDS.contains(line.id))
+					&& kidOk(line.id, kids)) {
 				pool.add(line);
 			}
 		}
@@ -508,7 +557,11 @@ final class EngineStory {
 			String group = chosen.id.replaceAll("\\d+$", "");
 			pool.removeIf(l -> l.id.replaceAll("\\d+$", "").equals(group));
 
-			out.add(new Story(textOf(chosen, life, count.getOrDefault(chosen.id, 0), age, rnd), chosen.cost, chosen.id));
+			String chosenText = textOf(chosen, life, count.getOrDefault(chosen.id, 0), age, rnd);
+			if (kids != null && kids.ages.size() == 1) {
+				chosenText = chosenText.replace("자녀들이 번갈아 찾아와", "자녀가 자주 찾아와"); // 외동인데 '자녀들이'
+			}
+			out.add(new Story(chosenText, chosen.cost, chosen.id));
 			picked++;
 			if (chosen.id.startsWith("era_") || chosen.id.equals("exp_glasses") || chosen.id.equals("exp_cane")
 					|| chosen.id.equals("hl_eyes") || ONCE_IDS.contains(chosen.id)) {
@@ -535,6 +588,7 @@ final class EngineStory {
 			for (Line line : LINES) {
 				if (age >= line.minAge && age <= line.maxAge && year >= line.fromYear && !once.contains(line.id) && line.when.test(life)
 						&& line.cost == 0 && !(sibs == 0 && SIB_IDS.contains(line.id)) && !(younger == 0 && YOUNGER_IDS.contains(line.id))
+						&& kidOk(line.id, kids) && !ONCE_IDS.contains(line.id)
 						&& !(last.containsKey(line.id) && age - last.get(line.id) < 3)) {
 					// 횟수 제한(capOf)이 남은 줄 먼저 (명절 줄은 제한이 없어 자연스럽게 채워짐), 다 찼으면 가장 적게 나온 줄
 					//   (11/23 100명: 이 자리에서 '감기'·'옛 친구 재회'가 한 인생 5번까지 나왔음)

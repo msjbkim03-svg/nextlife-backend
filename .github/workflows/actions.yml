@@ -44,4 +44,4 @@ jobs:
             cd ~/app
             sudo pkill -f '[L]ifeProject.*\.jar' || true
             sleep 2
-            sudo nohup java -Duser.timezone=Asia/Seoul -jar *.jar > nohup.out 2>&1 < /dev/null &
+            nohup java -Xmx384m -Duser.timezone=Asia/Seoul -jar *.jar > nohup.out 2>&1 < /dev/null &

@@ -2,7 +2,7 @@
 
 아시아 48개 나라의 실제 통계로 한 사람의 일생을 살아 보는 웹 게임의 서버입니다. [nextlife.now](https://www.nextlife.now)에 배포까지 마쳤고, 지금은 상용화를 준비하고 있습니다. 이 문서는 제가(김민승) 만든 기능을 중심으로 정리했습니다.
 
-- **서비스**: https://www.nextlife.now
+- **배포 주소**: https://www.nextlife.now
 - **화면 저장소**: https://github.com/msjbkim03-svg/nextlife-frontend
 
 > **커밋 작성자 안내**: 이 저장소에서 `재영`으로 표시된 커밋은 모두 제가(김민승) 작성했습니다.
